@@ -3,7 +3,7 @@
  * Plugin Name: STT Widya Agape Dashboard
  * Plugin URI:  https://github.com/darc90/stt-widya-agape-dashboard
  * Description: Dashboard universitas untuk mengelola artikel, foto, biaya fakultas, jadwal dosen dan jadwal event.
- * Version:     1.2.0
+ * Version:     1.2.1
  * Author:      Tim STT Widya Agape
  * Text Domain: swda
  * Update URI:  https://github.com/darc90/stt-widya-agape-dashboard
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'SWDA_VERSION', '1.2.0' );
+define( 'SWDA_VERSION', '1.2.1' );
 define( 'SWDA_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SWDA_URL', plugin_dir_url( __FILE__ ) );
 define( 'SWDA_SLUG', 'stt-widya-agape-dashboard' );
