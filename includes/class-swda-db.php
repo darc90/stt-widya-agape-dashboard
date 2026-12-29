@@ -10,7 +10,7 @@ class SWDA_DB {
         if ( $version === SWDA_VERSION ) {
             return;
         }
-        self::install();
+        return self::install();
     }
 
     public static function install() {
@@ -87,10 +87,52 @@ CREATE TABLE {$wpdb->prefix}swda_jadwal_event (
 
         dbDelta( $tables );
 
+        if ( ! self::verify_schema( self::expected_columns() ) ) {
+            return false;
+        }
+
         $artikel_table = $wpdb->prefix . 'swda_artikel';
         $wpdb->query( "UPDATE {$artikel_table} SET updated_at = COALESCE(tanggal, created_at) WHERE updated_at IS NULL" );
 
         update_option( 'swda_db_version', SWDA_VERSION );
+        return true;
+    }
+
+    private static function expected_columns() {
+        global $wpdb;
+        return [
+            $wpdb->prefix . 'swda_artikel'        => [ 'id', 'judul', 'isi', 'penulis', 'gambar', 'kategori', 'status', 'tanggal', 'updated_at', 'created_at' ],
+            $wpdb->prefix . 'swda_foto'           => [ 'id', 'judul', 'file', 'keterangan', 'uploaded_by', 'created_at' ],
+            $wpdb->prefix . 'swda_biaya_fakultas' => [ 'id', 'fakultas', 'program_studi', 'biaya', 'mata_kuliah', 'semester', 'tahun_ajaran', 'created_at' ],
+            $wpdb->prefix . 'swda_jadwal_dosen'   => [ 'id', 'dosen', 'mata_kuliah', 'hari', 'jam_mulai', 'jam_selesai', 'ruangan', 'created_at' ],
+            $wpdb->prefix . 'swda_jadwal_event'   => [ 'id', 'judul', 'tanggal', 'waktu', 'lokasi', 'keterangan', 'created_at' ],
+        ];
+    }
+
+    private static function verify_schema( array $expected ) {
+        global $wpdb;
+        foreach ( $expected as $table => $cols ) {
+            if ( ! preg_match( '/^[a-zA-Z0-9_]+$/', (string) $table ) ) {
+                return false;
+            }
+            $found = [];
+            $rows  = $wpdb->get_results( "SHOW COLUMNS FROM {$table}" );
+            if ( is_array( $rows ) ) {
+                foreach ( $rows as $row ) {
+                    if ( is_array( $row ) && isset( $row['Field'] ) ) {
+                        $found[] = (string) $row['Field'];
+                    } elseif ( is_object( $row ) && isset( $row->Field ) ) {
+                        $found[] = (string) $row->Field;
+                    }
+                }
+            }
+            foreach ( $cols as $col ) {
+                if ( ! in_array( $col, $found, true ) ) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     public static function uninstall() {

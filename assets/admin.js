@@ -43,6 +43,10 @@ jQuery(function ($) {
     if (!isPanelHash(target)) {
       return;
     }
+    if ($(target).length === 0) {
+      target = '#swda-artikel';
+      updateUrl = true;
+    }
     $('.swda-link[href^="#swda-"]').removeClass('active');
     $('.swda-link[href="' + target + '"]').addClass('active');
     $('.swda-panel').removeClass('active');
@@ -81,6 +85,23 @@ jQuery(function ($) {
     var currentActive = $('.swda-panel.active').first().attr('id');
     syncTopbar(currentActive ? '#' + currentActive : '#swda-artikel');
   }
+
+  // Hapus parameter notifikasi sekali tampil agar refresh tidak mengulang banner lama.
+  (function cleanNoticeParam() {
+    if (!window.history || !window.history.replaceState) {
+      return;
+    }
+    if (window.location.search.indexOf('swda_msg=') === -1) {
+      return;
+    }
+    var search = window.location.search
+      .replace(/([?&])swda_msg=[^&]*&/, '$1')
+      .replace(/[?&]swda_msg=[^&]*$/, '');
+    if (search === '?') {
+      search = '';
+    }
+    window.history.replaceState(null, '', window.location.pathname + search + window.location.hash);
+  })();
 
   // Pencarian + filter status Artikel.
   var currentFilter = 'all';
@@ -121,6 +142,18 @@ jQuery(function ($) {
     $('.swda-filter-pill').removeClass('active');
     $(this).addClass('active');
     applyArtikelFilter();
+  });
+
+  // Cegah submit judul hanya berisi spasi tanpa reload (server tetap memvalidasi).
+  $(document).on('submit', '.swda-artikel-form', function (e) {
+    var $judul = $(this).find('#swda-judul');
+    if ($judul.length && $.trim(String($judul.val() || '')) === '') {
+      e.preventDefault();
+      $judul.trigger('focus');
+      window.alert('Judul artikel wajib diisi (tidak boleh hanya spasi).');
+      return false;
+    }
+    return true;
   });
 
   // Konfirmasi hapus untuk semua form delete.

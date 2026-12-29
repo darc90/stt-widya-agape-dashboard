@@ -42,7 +42,7 @@ class SWDA_Artikel {
     }
 
     public static function sanitize_input( array $src ) {
-        $judul   = sanitize_text_field( isset( $src['judul'] ) ? $src['judul'] : '' );
+        $judul   = self::limit_chars( sanitize_text_field( isset( $src['judul'] ) ? $src['judul'] : '' ), 255 );
         $kategori = self::limit_chars( sanitize_text_field( isset( $src['kategori'] ) ? $src['kategori'] : '' ), 80 );
         $isi     = wp_kses_post( isset( $src['isi'] ) ? $src['isi'] : '' );
         $penulis = sanitize_text_field( isset( $src['penulis'] ) ? $src['penulis'] : '' );
@@ -50,7 +50,8 @@ class SWDA_Artikel {
             $u = wp_get_current_user();
             $penulis = sanitize_text_field( $u && isset( $u->display_name ) ? $u->display_name : '' );
         }
-        $gambar = esc_url_raw( isset( $src['gambar'] ) ? trim( (string) $src['gambar'] ) : '' );
+        $penulis = self::limit_chars( $penulis, 100 );
+        $gambar = self::limit_chars( esc_url_raw( isset( $src['gambar'] ) ? trim( (string) $src['gambar'] ) : '' ), 255 );
 
         $rawStatus = isset( $src['swda_submit_status'] ) ? $src['swda_submit_status'] : ( isset( $src['status'] ) ? $src['status'] : 'draft' );
         $status = ( $rawStatus === 'publish' ) ? 'publish' : 'draft';
@@ -163,6 +164,33 @@ class SWDA_Artikel {
         return $row ? $row : null;
     }
 
+    private static function old_input_key() {
+        return 'swda_old_artikel_' . get_current_user_id();
+    }
+
+    private static function stash_old_input( array $data, $id ) {
+        $old = $data;
+        $old['swda_id'] = (int) $id;
+        set_transient( self::old_input_key(), $old, 120 );
+    }
+
+    private static function pull_old_input( $id ) {
+        $old = get_transient( self::old_input_key() );
+        delete_transient( self::old_input_key() );
+        if ( ! is_array( $old ) ) {
+            return null;
+        }
+        $oldId = isset( $old['swda_id'] ) ? (int) $old['swda_id'] : 0;
+        if ( $oldId !== (int) $id ) {
+            return null;
+        }
+        return $old;
+    }
+
+    private static function form_msg_url( $id, $msg ) {
+        return admin_url( 'admin.php?page=swda-dashboard&swda_form=artikel' . ( $id > 0 ? '&id=' . (int) $id : '' ) . '&swda_msg=' . $msg . '#swda-artikel' );
+    }
+
     public static function handle_post() {
         global $wpdb;
         $action = isset( $_POST['swda_action'] ) ? sanitize_text_field( $_POST['swda_action'] ) : '';
@@ -171,7 +199,7 @@ class SWDA_Artikel {
         }
 
         if ( $action === 'save_artikel' ) {
-            if ( ! current_user_can( 'edit_pages' ) ) {
+            if ( ! current_user_can( SWDA_Admin::cap() ) ) {
                 wp_die( 'Akses ditolak.' );
             }
             check_admin_referer( 'swda_save_artikel' );
@@ -180,18 +208,30 @@ class SWDA_Artikel {
             $data = self::sanitize_input( $_POST );
 
             if ( $data['judul'] === '' ) {
-                $target = admin_url( 'admin.php?page=swda-dashboard&swda_form=artikel' . ( $id > 0 ? '&id=' . $id : '' ) . '&swda_msg=judul_kosong#swda-artikel' );
-                wp_safe_redirect( $target );
+                self::stash_old_input( $data, $id );
+                wp_safe_redirect( self::form_msg_url( $id, 'judul_kosong' ) );
                 exit;
             }
 
-            if ( $id > 0 && self::get_item( $id ) ) {
-                $wpdb->update( self::table(), $data, [ 'id' => $id ] );
+            if ( $id > 0 ) {
+                if ( ! self::get_item( $id ) ) {
+                    self::stash_old_input( $data, $id );
+                    wp_safe_redirect( admin_url( 'admin.php?page=swda-dashboard&swda_msg=artikel_tidak_ditemukan#swda-artikel' ) );
+                    exit;
+                }
+                $ok = $wpdb->update( self::table(), $data, [ 'id' => $id ] );
             } else {
                 $data['created_at'] = current_time( 'mysql' );
-                $wpdb->insert( self::table(), $data );
+                $ok = $wpdb->insert( self::table(), $data );
             }
 
+            if ( $ok === false ) {
+                self::stash_old_input( $data, $id );
+                wp_safe_redirect( self::form_msg_url( $id, 'gagal_simpan' ) );
+                exit;
+            }
+
+            delete_transient( self::old_input_key() );
             wp_safe_redirect( admin_url( 'admin.php?page=swda-dashboard&swda_msg=tersimpan#swda-artikel' ) );
             exit;
         }
@@ -201,16 +241,18 @@ class SWDA_Artikel {
             if ( $id <= 0 ) {
                 wp_die( 'ID artikel tidak valid.' );
             }
-            if ( ! current_user_can( 'edit_pages' ) ) {
+            if ( ! current_user_can( SWDA_Admin::cap() ) ) {
                 wp_die( 'Akses ditolak.' );
             }
             check_admin_referer( 'swda_hapus_artikel_' . $id );
 
-            $wpdb->delete( self::table(), [ 'id' => $id ] );
-            wp_safe_redirect( admin_url( 'admin.php?page=swda-dashboard&swda_msg=dihapus#swda-artikel' ) );
+            $deleted = $wpdb->delete( self::table(), [ 'id' => $id ] );
+            $msg = ( $deleted === false ) ? 'gagal_hapus_artikel' : 'dihapus_artikel';
+            wp_safe_redirect( admin_url( 'admin.php?page=swda-dashboard&swda_msg=' . $msg . '#swda-artikel' ) );
             exit;
         }
     }
+
     public static function form_url( $id = 0 ) {
         $url = 'admin.php?page=swda-dashboard&swda_form=artikel';
         if ( $id ) {
@@ -229,9 +271,12 @@ class SWDA_Artikel {
         }
         $msg = sanitize_text_field( $_GET['swda_msg'] );
         $map = [
-            'tersimpan'    => [ 'success', 'Perubahan artikel berhasil disimpan.' ],
-            'dihapus'      => [ 'success', 'Artikel telah dihapus.' ],
-            'judul_kosong' => [ 'error', 'Judul artikel wajib diisi. Silakan isi judul terlebih dahulu.' ],
+            'tersimpan'               => [ 'success', 'Perubahan artikel berhasil disimpan.' ],
+            'dihapus_artikel'          => [ 'success', 'Artikel telah dihapus.' ],
+            'judul_kosong'            => [ 'error', 'Judul artikel wajib diisi. Silakan isi judul terlebih dahulu.' ],
+            'gagal_simpan'            => [ 'error', 'Artikel gagal disimpan karena gangguan database. Isian Anda dipulihkan — silakan coba lagi.' ],
+            'gagal_hapus_artikel'      => [ 'error', 'Artikel gagal dihapus. Silakan coba lagi.' ],
+            'artikel_tidak_ditemukan'  => [ 'error', 'Artikel tidak ditemukan (mungkin sudah dihapus oleh pengguna lain). Tidak ada artikel baru yang dibuat.' ],
         ];
         if ( ! isset( $map[ $msg ] ) ) {
             return;
@@ -345,6 +390,31 @@ class SWDA_Artikel {
             $tglRaw = current_time( 'mysql' );
         }
         $tanggalInput = str_replace( ' ', 'T', substr( $tglRaw, 0, 16 ) );
+
+        $old = self::pull_old_input( $id );
+        if ( is_array( $old ) ) {
+            if ( array_key_exists( 'judul', $old ) ) {
+                $judul = (string) $old['judul'];
+            }
+            if ( array_key_exists( 'kategori', $old ) ) {
+                $kategori = (string) $old['kategori'];
+            }
+            if ( array_key_exists( 'isi', $old ) ) {
+                $isi = (string) $old['isi'];
+            }
+            if ( ! empty( $old['penulis'] ) ) {
+                $penulis = (string) $old['penulis'];
+            }
+            if ( array_key_exists( 'gambar', $old ) ) {
+                $gambar = (string) $old['gambar'];
+            }
+            if ( isset( $old['status'] ) ) {
+                $statusKey = ( $old['status'] === 'publish' ) ? 'publish' : 'draft';
+            }
+            if ( ! empty( $old['tanggal'] ) ) {
+                $tanggalInput = str_replace( ' ', 'T', substr( (string) $old['tanggal'], 0, 16 ) );
+            }
+        }
 
         echo '<div class="swda-artikel-form-wrap">';
         echo '<div class="swda-form-topbar"><a class="swda-back-link" href="' . esc_url( self::list_url() ) . '">&larr; Kembali ke Daftar Artikel</a></div>';

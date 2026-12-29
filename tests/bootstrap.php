@@ -40,6 +40,42 @@ class FakeWPDB {
     public $queries = [];
     public $insert_id = 0;
     public $last_error = '';
+    public $failDelta = false;
+    public $failInsert = false;
+    public $failUpdate = false;
+    public $failDelete = false;
+    public $schemaColumns = [
+        'wp_swda_artikel' => [ 'id', 'judul', 'isi', 'penulis', 'gambar', 'kategori', 'status', 'tanggal', 'updated_at', 'created_at' ],
+        'wp_swda_foto' => [ 'id', 'judul', 'file', 'keterangan', 'uploaded_by', 'created_at' ],
+        'wp_swda_biaya_fakultas' => [ 'id', 'fakultas', 'program_studi', 'biaya', 'mata_kuliah', 'semester', 'tahun_ajaran', 'created_at' ],
+        'wp_swda_jadwal_dosen' => [ 'id', 'dosen', 'mata_kuliah', 'hari', 'jam_mulai', 'jam_selesai', 'ruangan', 'created_at' ],
+        'wp_swda_jadwal_event' => [ 'id', 'judul', 'tanggal', 'waktu', 'lokasi', 'keterangan', 'created_at' ],
+    ];
+
+    public function hasColumns( $table, array $cols ) {
+        if ( empty( $this->schemaColumns[ $table ] ) ) {
+            return false;
+        }
+        foreach ( $cols as $c ) {
+            if ( ! in_array( $c, $this->schemaColumns[ $table ], true ) ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private function checkDataColumns( $table, array $data ) {
+        if ( empty( $this->schemaColumns[ $table ] ) ) {
+            return true; // tabel belum didefinisikan di skema stub (mis. tabel arbitrer tes keamanan)
+        }
+        foreach ( array_keys( $data ) as $col ) {
+            if ( ! in_array( $col, $this->schemaColumns[ $table ], true ) ) {
+                $this->last_error = "Unknown column '$col' in '$table'";
+                return false;
+            }
+        }
+        return true;
+    }
 
     public function get_charset_collate() {
         return 'DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci';
@@ -74,6 +110,11 @@ class FakeWPDB {
     }
 
     public function insert( $table, $data, $format = null ) {
+        $this->last_error = '';
+        if ( $this->failInsert || ! $this->checkDataColumns( $table, $data ) ) {
+            if ( ! $this->last_error ) { $this->last_error = 'Simulated INSERT failure'; }
+            return false;
+        }
         $rows = $this->tableRows( $table );
         $maxId = 0;
         foreach ( $rows as $r ) {
@@ -92,6 +133,11 @@ class FakeWPDB {
     }
 
     public function update( $table, $data, $where, $format = null, $where_format = null ) {
+        $this->last_error = '';
+        if ( $this->failUpdate || ! $this->checkDataColumns( $table, $data ) ) {
+            if ( ! $this->last_error ) { $this->last_error = 'Simulated UPDATE failure'; }
+            return false;
+        }
         $rows = $this->tableRows( $table );
         $count = 0;
         foreach ( $rows as $idx => $r ) {
@@ -103,8 +149,16 @@ class FakeWPDB {
                 }
             }
             if ( $match ) {
-                $rows[ $idx ] = array_merge( $r, $data );
-                $count++;
+                $merged = array_merge( $r, $data );
+                $changed = false;
+                foreach ( $data as $dk => $dv ) {
+                    if ( ! array_key_exists( $dk, $r ) || (string) $r[ $dk ] !== (string) $dv ) {
+                        $changed = true;
+                        break;
+                    }
+                }
+                $rows[ $idx ] = $merged;
+                if ( $changed ) { $count++; }
             }
         }
         $this->data[ $table ] = $rows;
@@ -113,6 +167,11 @@ class FakeWPDB {
     }
 
     public function delete( $table, $where, $where_format = null ) {
+        $this->last_error = '';
+        if ( $this->failDelete ) {
+            $this->last_error = 'Simulated DELETE failure';
+            return false;
+        }
         $rows = $this->tableRows( $table );
         $kept = [];
         $deleted = 0;
@@ -188,6 +247,12 @@ class FakeWPDB {
 
     public function get_results( $sql, $output = OBJECT ) {
         $this->queries[] = $sql;
+        if ( preg_match( '/SHOW\s+COLUMNS\s+FROM\s+`?([a-zA-Z0-9_]+)`?/i', $sql, $cm ) ) {
+            $cols = isset( $this->schemaColumns[ $cm[1] ] ) ? $this->schemaColumns[ $cm[1] ] : [];
+            return array_map( function ( $c ) use ( $output ) {
+                return $output === ARRAY_A ? [ 'Field' => $c ] : (object) [ 'Field' => $c ];
+            }, $cols );
+        }
         if ( ! preg_match( '/\bFROM\s+([a-zA-Z0-9_]+)/i', $sql, $m ) ) {
             return [];
         }
@@ -244,10 +309,49 @@ class FakeWPDB {
 $GLOBALS['wpdb'] = new FakeWPDB();
 
 function dbDelta( $queries = '', $execute = true ) {
+    global $wpdb;
+    $res = [];
     foreach ( (array) $queries as $q ) {
         $GLOBALS['swda_db_delta_queries'][] = $q;
+        if ( $wpdb->failDelta ) {
+            $wpdb->last_error = 'Simulated ALTER/CREATE TABLE failure (no ALTER privilege)';
+            $res[] = 'Simulated failure';
+            continue;
+        }
+        if ( preg_match( '/CREATE\s+TABLE\s+([a-zA-Z0-9_]+)/i', $q, $tm ) ) {
+            $tname = $tm[1];
+            if ( ! isset( $wpdb->schemaColumns[ $tname ] ) ) {
+                $wpdb->schemaColumns[ $tname ] = [];
+            }
+            foreach ( preg_split( '/\r?\n/', $q ) as $line ) {
+                $line = trim( $line );
+                if ( preg_match( '/^(`?[a-zA-Z_]\w*`?)\s+(?:bigint|varchar|int|longtext|text|datetime|date|time|tinyint|mediumint)/i', $line, $cm ) ) {
+                    $colName = trim( $cm[1], '`' );
+                    if ( ! in_array( $colName, $wpdb->schemaColumns[ $tname ], true ) ) {
+                        $wpdb->schemaColumns[ $tname ][] = $colName;
+                    }
+                }
+            }
+        }
+        $res[] = 'Created/altered table';
     }
-    return [];
+    return $res;
+}
+
+$GLOBALS['swda_transients'] = [];
+function get_current_user_id() {
+    return isset( $GLOBALS['swda_user_id'] ) ? (int) $GLOBALS['swda_user_id'] : 7;
+}
+function set_transient( $key, $value, $expiration = 0 ) {
+    $GLOBALS['swda_transients'][ $key ] = $value;
+    return true;
+}
+function get_transient( $key ) {
+    return array_key_exists( $key, $GLOBALS['swda_transients'] ) ? $GLOBALS['swda_transients'][ $key ] : false;
+}
+function delete_transient( $key ) {
+    unset( $GLOBALS['swda_transients'][ $key ] );
+    return true;
 }
 
 function get_option( $key, $default = false ) {

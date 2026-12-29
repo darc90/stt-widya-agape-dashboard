@@ -23,10 +23,12 @@ function runSwdaPost( array $payload ) {
     fclose( $pipes[2] );
     $code = proc_close( $proc );
 
-    $tables = json_decode( (string) file_get_contents( $dump ), true );
+    $decoded = json_decode( (string) file_get_contents( $dump ), true );
     unlink( $dump );
+    $tables = isset( $decoded['data'] ) ? $decoded['data'] : ( is_array( $decoded ) ? $decoded : [] );
+    $transients = isset( $decoded['transients'] ) ? $decoded['transients'] : [];
 
-    return [ 'out' => (string) $out, 'err' => (string) $err, 'code' => $code, 'tables' => $tables ];
+    return [ 'out' => (string) $out, 'err' => (string) $err, 'code' => $code, 'tables' => $tables, 'transients' => $transients ];
 }
 
 // --- Unit murni ---
@@ -189,7 +191,7 @@ SWDATest::test( 'hapus_artikel menghapus id target dengan nonce dan kembali ke t
         'caps' => [ 'edit_pages' => true ],
     ] );
     SWDATest::assertSame( 0, $r['code'], $r['out'] . ' ' . $r['err'] );
-    SWDATest::assertContains( 'swda_msg=dihapus#swda-artikel', $r['out'] );
+    SWDATest::assertContains( 'swda_msg=dihapus_artikel#swda-artikel', $r['out'] );
     $rows = $r['tables']['wp_swda_artikel'];
     SWDATest::assertSame( 1, count( $rows ) );
     SWDATest::assertSame( 1, (int) $rows[0]['id'] );
@@ -209,7 +211,7 @@ SWDATest::test( 'hapus generik modul lain berhasil lewat whitelist (foto)', func
         'caps' => [ 'edit_pages' => true ],
     ] );
     SWDATest::assertSame( 0, $r['code'], $r['out'] . ' ' . $r['err'] );
-    SWDATest::assertContains( 'swda_msg=dihapus#swda-foto', $r['out'] );
+    SWDATest::assertContains( 'swda_msg=dihapus_foto#swda-foto', $r['out'] );
     SWDATest::assertSame( 1, count( $r['tables']['wp_swda_foto'] ) );
 } );
 
@@ -276,6 +278,206 @@ SWDATest::test( 'aman: nonce salah menolak simpan dan hapus', function () {
     SWDATest::assertTrue( $r2['code'] !== 0 );
     SWDATest::assertContains( 'Nonce tidak valid', $r2['out'] );
     SWDATest::assertSame( 1, count( $r2['tables']['wp_swda_artikel'] ) );
+} );
+
+
+SWDATest::test( 'batas panjang server: judul 255, penulis 100, gambar 255', function () {
+    $r = runSwdaPost( [
+        'post' => [
+            'swda_action' => 'save_artikel',
+            'swda_id' => '0',
+            'swda_submit_status' => 'publish',
+            '_wpnonce' => swda_test_nonce( 'swda_save_artikel' ),
+            'judul' => str_repeat( 'A', 400 ),
+            'penulis' => str_repeat( 'B', 150 ),
+            'gambar' => 'https://example.com/' . str_repeat( 'c', 300 ) . '.jpg',
+            'isi' => '<p>Isi</p>',
+        ],
+    ] );
+    SWDATest::assertSame( 0, $r['code'], $r['out'] . ' ' . $r['err'] );
+    $row = $r['tables']['wp_swda_artikel'][0];
+    SWDATest::assertSame( 255, strlen( $row['judul'] ) );
+    SWDATest::assertSame( 100, strlen( $row['penulis'] ) );
+    SWDATest::assertTrue( strlen( $row['gambar'] ) <= 255, 'panjang gambar maks 255, dapat ' . strlen( $row['gambar'] ) );
+} );
+
+SWDATest::test( 'gagal INSERT di DB -> pesan gagal_simpan (bukan tersimpan) dan old input disimpan', function () {
+    $r = runSwdaPost( [
+        'fail_insert' => true,
+        'post' => [
+            'swda_action' => 'save_artikel',
+            'swda_id' => '0',
+            'swda_submit_status' => 'publish',
+            '_wpnonce' => swda_test_nonce( 'swda_save_artikel' ),
+            'judul' => 'Artikel Gagal DB',
+            'isi' => '<p>Isi penting 500 kata</p>',
+        ],
+    ] );
+    SWDATest::assertSame( 0, $r['code'], $r['out'] . ' ' . $r['err'] );
+    SWDATest::assertContains( 'swda_msg=gagal_simpan', $r['out'] );
+    SWDATest::assertNotContains( 'swda_msg=tersimpan', $r['out'] );
+    SWDATest::assertTrue( empty( $r['tables']['wp_swda_artikel'] ), 'baris tidak bertambah' );
+    $hasTransientOld = false;
+    foreach ( $r['transients'] as $k => $v ) {
+        if ( strpos( $k, 'swda_old_artikel_' ) === 0 && isset( $v['isi'] ) ) {
+            $hasTransientOld = true;
+            SWDATest::assertSame( 'Artikel Gagal DB', $v['judul'] );
+        }
+    }
+    SWDATest::assertTrue( $hasTransientOld, 'transient old input harus disimpan saat gagal simpan' );
+} );
+
+SWDATest::test( 'gagal UPDATE di DB -> pesan gagal_simpan; UPDATE tanpa perubahan (0) tetap dianggap sukses', function () {
+    $seed = [
+        'wp_swda_artikel' => [
+            [ 'id' => 5, 'judul' => 'Judul Sama', 'isi' => '<p>Isi</p>', 'status' => 'draft', 'kategori' => '', 'penulis' => 'Admin', 'gambar' => '', 'tanggal' => '2026-12-29 10:00:00', 'created_at' => '2026-12-29 10:00:00' ],
+        ],
+    ];
+    $rFail = runSwdaPost( [
+        'tables' => $seed,
+        'fail_update' => true,
+        'post' => [
+            'swda_action' => 'save_artikel',
+            'swda_id' => '5',
+            'swda_submit_status' => 'draft',
+            '_wpnonce' => swda_test_nonce( 'swda_save_artikel' ),
+            'judul' => 'Judul Sama',
+            'isi' => '<p>Isi</p>',
+            'status' => 'draft',
+            'tanggal' => '2026-12-29T10:00',
+        ],
+    ] );
+    SWDATest::assertSame( 0, $rFail['code'], $rFail['out'] . ' ' . $rFail['err'] );
+    SWDATest::assertContains( 'swda_msg=gagal_simpan', $rFail['out'] );
+    SWDATest::assertNotContains( 'swda_msg=tersimpan', $rFail['out'] );
+
+    $nowMysql = current_time( 'mysql' );
+    $seedUnchanged = [
+        'wp_swda_artikel' => [
+            [ 'id' => 5, 'judul' => 'Judul Sama', 'isi' => '<p>Isi</p>', 'status' => 'draft', 'kategori' => '', 'penulis' => 'Admin', 'gambar' => '', 'tanggal' => '2026-12-29 10:00:00', 'created_at' => '2026-12-29 10:00:00', 'updated_at' => $nowMysql ],
+        ],
+    ];
+    $rOkZero = runSwdaPost( [
+        'tables' => $seedUnchanged,
+        'post' => [
+            'swda_action' => 'save_artikel',
+            'swda_id' => '5',
+            'swda_submit_status' => 'draft',
+            '_wpnonce' => swda_test_nonce( 'swda_save_artikel' ),
+            'judul' => 'Judul Sama',
+            'isi' => '<p>Isi</p>',
+            'penulis' => 'Admin',
+            'status' => 'draft',
+            'tanggal' => '2026-12-29T10:00',
+        ],
+    ] );
+    SWDATest::assertSame( 0, $rOkZero['code'], $rOkZero['out'] . ' ' . $rOkZero['err'] );
+    SWDATest::assertContains( 'swda_msg=tersimpan', $rOkZero['out'] );
+} );
+
+SWDATest::test( 'edit ID yang sudah terhapus tidak membuat artikel baru diam-diam', function () {
+    $r = runSwdaPost( [
+        'tables' => [ 'wp_swda_artikel' => [] ],
+        'post' => [
+            'swda_action' => 'save_artikel',
+            'swda_id' => '99',
+            'swda_submit_status' => 'publish',
+            '_wpnonce' => swda_test_nonce( 'swda_save_artikel' ),
+            'judul' => 'Hantu',
+            'isi' => '<p>Jangan muncul</p>',
+        ],
+    ] );
+    SWDATest::assertSame( 0, $r['code'], $r['out'] . ' ' . $r['err'] );
+    SWDATest::assertContains( 'artikel_tidak_ditemukan', $r['out'] );
+    SWDATest::assertNotContains( 'swda_msg=tersimpan', $r['out'] );
+    SWDATest::assertTrue( empty( $r['tables']['wp_swda_artikel'] ), 'tidak boleh insert baris baru untuk ID mati' );
+} );
+
+SWDATest::test( 'gagal DELETE di DB -> pesan gagal_hapus_artikel dan baris tetap ada', function () {
+    $r = runSwdaPost( [
+        'tables' => [ 'wp_swda_artikel' => [ [ 'id' => 4, 'judul' => 'Masih Ada' ] ] ],
+        'fail_delete' => true,
+        'post' => [
+            'swda_action' => 'hapus_artikel',
+            'swda_id' => '4',
+            '_wpnonce' => swda_test_nonce( 'swda_hapus_artikel_4' ),
+        ],
+    ] );
+    SWDATest::assertSame( 0, $r['code'], $r['out'] . ' ' . $r['err'] );
+    SWDATest::assertContains( 'gagal_hapus_artikel', $r['out'] );
+    SWDATest::assertSame( 1, count( $r['tables']['wp_swda_artikel'] ) );
+
+    $r2 = runSwdaPost( [
+        'tables' => [ 'wp_swda_foto' => [ [ 'id' => 4, 'judul' => 'Foto' ] ] ],
+        'fail_delete' => true,
+        'post' => [
+            'swda_action' => 'hapus',
+            'swda_table' => 'foto',
+            'swda_id' => '4',
+            '_wpnonce' => swda_test_nonce( 'swda_hapus_4' ),
+        ],
+    ] );
+    SWDATest::assertContains( 'gagal_hapus_foto', $r2['out'] );
+    SWDATest::assertSame( 1, count( $r2['tables']['wp_swda_foto'] ) );
+} );
+
+SWDATest::test( 'judul hanya spasi -> redirect judul_kosong membawa transient old input lengkap', function () {
+    $r = runSwdaPost( [
+        'post' => [
+            'swda_action' => 'save_artikel',
+            'swda_id' => '0',
+            'swda_submit_status' => 'draft',
+            '_wpnonce' => swda_test_nonce( 'swda_save_artikel' ),
+            'judul' => '   ',
+            'kategori' => 'Pengumuman',
+            'penulis' => 'Budi',
+            'isi' => '<p>Naskah panjang yang tidak boleh hilang</p>',
+        ],
+    ] );
+    SWDATest::assertSame( 0, $r['code'] );
+    SWDATest::assertContains( 'swda_msg=judul_kosong', $r['out'] );
+    $found = null;
+    foreach ( $r['transients'] as $k => $v ) {
+        if ( strpos( $k, 'swda_old_artikel_' ) === 0 ) { $found = $v; }
+    }
+    SWDATest::assertTrue( is_array( $found ), 'transient old input tersedia' );
+    SWDATest::assertSame( '<p>Naskah panjang yang tidak boleh hilang</p>', $found['isi'] );
+    SWDATest::assertSame( 'draft', $found['status'] );
+} );
+
+SWDATest::test( 'simpan_pengaturan: admin berhasil & redirect ke tab pengaturan; non-admin ditolak; nonce salah ditolak', function () {
+    $ok = runSwdaPost( [
+        'post' => [
+            'swda_action' => 'simpan_pengaturan',
+            '_wpnonce' => swda_test_nonce( 'swda_simpan_pengaturan' ),
+            'swda_nama_universitas' => 'Sekolah Tinggi Teologi Widya Agape',
+        ],
+        'caps' => [ 'edit_pages' => true, 'manage_options' => true ],
+    ] );
+    SWDATest::assertSame( 0, $ok['code'], $ok['out'] . ' ' . $ok['err'] );
+    SWDATest::assertContains( 'swda_msg=pengaturan_tersimpan#swda-pengaturan', $ok['out'] );
+
+    $noCap = runSwdaPost( [
+        'post' => [
+            'swda_action' => 'simpan_pengaturan',
+            '_wpnonce' => swda_test_nonce( 'swda_simpan_pengaturan' ),
+            'swda_nama_universitas' => 'Hack',
+        ],
+        'caps' => [ 'edit_pages' => true, 'manage_options' => false ],
+    ] );
+    SWDATest::assertTrue( $noCap['code'] !== 0 );
+    SWDATest::assertContains( 'Akses ditolak', $noCap['out'] );
+
+    $badNonce = runSwdaPost( [
+        'post' => [
+            'swda_action' => 'simpan_pengaturan',
+            '_wpnonce' => 'palsu',
+            'swda_nama_universitas' => 'Hack',
+        ],
+        'caps' => [ 'edit_pages' => true, 'manage_options' => true ],
+    ] );
+    SWDATest::assertTrue( $badNonce['code'] !== 0 );
+    SWDATest::assertContains( 'Nonce tidak valid', $badNonce['out'] );
 } );
 
 SWDATest::finish();

@@ -153,4 +153,55 @@ SWDATest::test( 'SWDA_Admin::tabel memakai mapping kolom eksplisit dan mengirim 
     SWDATest::assertNotContains( 'Uploaded_by', $html );
 } );
 
+
+SWDATest::test( 'render_form memprioritaskan old input transient lalu menghapusnya (sekali pakai)', function () {
+    $key = 'swda_old_artikel_' . get_current_user_id();
+    set_transient( $key, [
+        'judul' => '',
+        'kategori' => 'Kerja Sama',
+        'isi' => '<p>Isi lama yang dipulihkan</p>',
+        'penulis' => 'Redaksi Cadangan',
+        'gambar' => 'https://stt.osm.co.id/img/pulih.jpg',
+        'status' => 'publish',
+        'tanggal' => '2026-12-30 08:15:00',
+    ], 120 );
+
+    ob_start();
+    SWDA_Artikel::render_form( null );
+    $html = ob_get_clean();
+
+    SWDATest::assertContains( 'Kerja Sama', $html );
+    SWDATest::assertContains( 'Isi lama yang dipulihkan', $html );
+    SWDATest::assertContains( 'Redaksi Cadangan', $html );
+    SWDATest::assertContains( 'https://stt.osm.co.id/img/pulih.jpg', $html );
+    SWDATest::assertContains( '2026-12-30T08:15', $html );
+    SWDATest::assertSame( false, get_transient( $key ), 'transient harus dihapus setelah dipakai' );
+} );
+
+SWDATest::test( 'notice hapus hanya tampil di modul yang benar (tidak bocor antar tab)', function () {
+    global $wpdb;
+    $_GET['swda_msg'] = 'dihapus_artikel';
+    ob_start();
+    SWDA_Artikel::render_list();
+    $listHtml = ob_get_clean();
+    SWDATest::assertContains( 'Artikel telah dihapus', $listHtml );
+
+    ob_start();
+    SWDA_Admin::tabel( $wpdb->prefix . 'swda_foto', 'Foto', [ 'judul' => 'Judul' ], 'foto' );
+    $fotoHtml = ob_get_clean();
+    SWDATest::assertNotContains( 'Data telah dihapus', $fotoHtml );
+
+    $_GET['swda_msg'] = 'dihapus_foto';
+    ob_start();
+    SWDA_Admin::tabel( $wpdb->prefix . 'swda_foto', 'Foto', [ 'judul' => 'Judul' ], 'foto' );
+    $fotoOk = ob_get_clean();
+    SWDATest::assertContains( 'Data telah dihapus', $fotoOk );
+
+    ob_start();
+    SWDA_Artikel::render_list();
+    $artFromFoto = ob_get_clean();
+    SWDATest::assertNotContains( 'Artikel telah dihapus', $artFromFoto );
+    unset( $_GET['swda_msg'] );
+} );
+
 SWDATest::finish();

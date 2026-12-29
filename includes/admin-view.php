@@ -7,7 +7,13 @@ global $wpdb;
 $u = wp_get_current_user();
 
 $isFormMode = isset( $_GET['swda_form'] ) && $_GET['swda_form'] === 'artikel';
+$canManage  = current_user_can( 'manage_options' );
+$brandName  = get_option( 'swda_nama_universitas', 'STT Widya Agape' );
+$brandName  = ( is_string( $brandName ) && trim( $brandName ) !== '' ) ? $brandName : 'STT Widya Agape';
 $activeHash = '#swda-artikel';
+if ( ! $isFormMode && $canManage && isset( $_GET['swda_msg'] ) && $_GET['swda_msg'] === 'pengaturan_tersimpan' ) {
+    $activeHash = '#swda-pengaturan';
+}
 
 $countArtikel = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}swda_artikel" );
 $countFoto    = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}swda_foto" );
@@ -28,7 +34,7 @@ $menuUtama = [
     <div class="swda-brand">
       <img src="<?php echo esc_url( SWDA_URL . 'assets/img/logo.png' ); ?>" alt="Logo STT Widya Agape" class="swda-brand-logo" width="46" height="46" />
       <div class="swda-brand-text">
-        <div class="swda-brand-title">STT Widya Agape</div>
+        <div class="swda-brand-title"><?php echo esc_html( $brandName ); ?></div>
         <div class="swda-brand-sub">Portal Admin</div>
       </div>
     </div>
@@ -48,9 +54,11 @@ $menuUtama = [
 
     <div class="swda-menu-label">SISTEM</div>
     <nav class="swda-nav">
-      <a href="#swda-pengaturan" class="swda-link">
+      <?php if ( $canManage ) : ?>
+      <a href="#swda-pengaturan" class="swda-link<?php echo $activeHash === '#swda-pengaturan' ? ' active' : ''; ?>">
         <span class="dashicons dashicons-admin-generic"></span><span class="swda-link-text">Pengaturan</span>
       </a>
+      <?php endif; ?>
       <?php if ( current_user_can( 'manage_options' ) ) : ?>
       <a href="<?php echo esc_url( admin_url( 'index.php' ) ); ?>" class="swda-link swda-link-muted swda-external">
         <span class="dashicons dashicons-wordpress"></span><span class="swda-link-text">WP Admin (Asli)</span>
@@ -90,6 +98,9 @@ $menuUtama = [
     </header>
 
     <div class="swda-content">
+      <?php if ( get_option( 'swda_db_version' ) !== SWDA_VERSION ) : ?>
+        <div class="swda-notice error swda-db-warning">Pembaruan struktur database belum selesai. Muat ulang halaman ini beberapa saat lagi; bila peringatan tetap muncul, hubungi Administrator untuk memeriksa izin ALTER TABLE pada database.</div>
+      <?php endif; ?>
       <section id="swda-artikel" class="swda-panel<?php echo $activeHash === '#swda-artikel' ? ' active' : ''; ?>">
         <?php
         if ( $isFormMode ) {
@@ -164,19 +175,30 @@ $menuUtama = [
         ], 'jadwal_event' ); ?>
       </section>
 
-      <section id="swda-pengaturan" class="swda-panel">
+      <?php if ( $canManage ) : ?>
+      <section id="swda-pengaturan" class="swda-panel<?php echo $activeHash === '#swda-pengaturan' ? ' active' : ''; ?>">
         <div class="swda-card swda-settings-card">
           <div class="swda-card-head">
             <h3>Identitas Universitas</h3>
-            <p>Nama universitas yang digunakan pada dashboard dan tampilan publik.</p>
+            <p>Nama universitas yang ditampilkan sebagai judul brand di sidebar dashboard ini.</p>
           </div>
           <div class="swda-form-wrap">
-            <form method="post" action="options.php">
-              <?php settings_fields( 'swda' ); do_settings_sections( 'swda' ); submit_button( 'Simpan Pengaturan' ); ?>
+            <?php if ( isset( $_GET['swda_msg'] ) && $_GET['swda_msg'] === 'pengaturan_tersimpan' ) : ?>
+              <div class="swda-notice success">Pengaturan berhasil disimpan.</div>
+            <?php endif; ?>
+            <form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=swda-dashboard' ) ); ?>">
+              <?php wp_nonce_field( 'swda_simpan_pengaturan' ); ?>
+              <input type="hidden" name="swda_action" value="simpan_pengaturan" />
+              <div class="swda-field">
+                <label for="swda-nama-universitas">Nama Universitas</label>
+                <input type="text" id="swda-nama-universitas" name="swda_nama_universitas" class="swda-input" maxlength="255" value="<?php echo esc_attr( $brandName ); ?>" />
+              </div>
+              <p><button type="submit" class="swda-btn-primary">Simpan Pengaturan</button></p>
             </form>
           </div>
         </div>
       </section>
+      <?php endif; ?>
     </div>
   </div>
 </div>

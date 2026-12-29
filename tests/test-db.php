@@ -52,4 +52,31 @@ SWDATest::test( 'install dan maybe_install menyimpan opsi swda_db_version', func
     SWDATest::assertSame( 0, count( $GLOBALS['swda_db_delta_queries'] ), 'tidak install ulang bila versi sama' );
 } );
 
+
+SWDATest::test( 'migrasi gagal (kolom tidak bertambah / last_error) TIDAK mengunci swda_db_version', function () {
+    $wpdb = $GLOBALS['wpdb'];
+    // Simulasikan skema lama v1.0.3 tanpa kategori & updated_at
+    $wpdb->schemaColumns[ $wpdb->prefix . 'swda_artikel' ] = [ 'id', 'judul', 'isi', 'penulis', 'gambar', 'status', 'tanggal', 'created_at' ];
+    $wpdb->failDelta = true;
+    $wpdb->last_error = '';
+    $GLOBALS['swda_options']['swda_db_version'] = '1.0.3';
+
+    $ok = SWDA_DB::install();
+    SWDATest::assertTrue( $ok === false, 'install() harus mengembalikan false saat migrasi gagal' );
+    SWDATest::assertSame( '1.0.3', get_option( 'swda_db_version' ), 'opsi versi tidak boleh diperbarui bila migrasi gagal' );
+
+    // maybe_install harus mencoba lagi pada request admin berikutnya
+    $wpdb->failDelta = false;
+    $wpdb->last_error = '';
+    SWDA_DB::maybe_install();
+    SWDATest::assertSame( SWDA_VERSION, get_option( 'swda_db_version' ), 'setelah gagal, maybe_install berikutnya harus bisa berhasil' );
+    SWDATest::assertTrue( $wpdb->hasColumns( $wpdb->prefix . 'swda_artikel', [ 'kategori', 'updated_at' ] ), 'kolom kini lengkap' );
+} );
+
+SWDATest::test( 'migrasi di-hook ke admin_init prioritas awal, bukan plugins_loaded frontend', function () {
+    $main = file_get_contents( dirname( __DIR__ ) . '/stt-widya-agape-dashboard.php' );
+    SWDATest::assertContains( "add_action( 'admin_init', [ 'SWDA_DB', 'maybe_install' ], 1 );", $main );
+    SWDATest::assertNotContains( 'SWDA_DB::maybe_install();', $main, 'jangan panggil maybe_install langsung di closure plugins_loaded' );
+} );
+
 SWDATest::finish();

@@ -47,7 +47,8 @@ SWDATest::test( 'shell default: brand logo, Portal Admin, badge count, topbar, p
     }
     SWDATest::assertContains( 'swda-shortcode-box', $html );
     SWDATest::assertContains( 'swda-copy-shortcode', $html );
-    SWDATest::assertContains( 'action="options.php"', $html );
+    SWDATest::assertNotContains( 'options.php', $html );
+    SWDATest::assertContains( 'name="swda_action" value="simpan_pengaturan"', $html );
     SWDATest::assertNotContains( 'Mode develop', $html );
     SWDATest::assertNotContains( 'Poppins', $html );
     SWDATest::assertNotContains( 'fonts.googleapis', $html );
@@ -75,7 +76,8 @@ SWDATest::test( 'shell non-admin tidak melihat link WP Admin (Asli) dan role tam
     $html = renderSwdaShell( [], [ 'edit_pages' => true, 'manage_options' => false ] );
     SWDATest::assertNotContains( 'WP Admin (Asli)', $html );
     SWDATest::assertContains( 'Pengelola', $html );
-    SWDATest::assertContains( 'Pengaturan', $html );
+    SWDATest::assertNotContains( 'href="#swda-pengaturan"', $html );
+    SWDATest::assertNotContains( 'id="swda-pengaturan"', $html );
 } );
 
 SWDATest::test( 'enqueue memuat Media Library, Segoe UI admin.css tanpa Poppins, dan swda-core beserta localize', function () {
@@ -113,6 +115,35 @@ SWDATest::test( 'hide_wp_chrome_on_swda mengatur warna krem dan tidak menyembuny
     SWDATest::assertContains( '#FAF8F5', $out );
     SWDATest::assertContains( '#wpadminbar', $out );
     SWDATest::assertNotContains( '.swda-notice', $out );
+} );
+
+
+SWDATest::test( 'brand sidebar memakai opsi swda_nama_universitas dan Pengaturan admin merender form POST plugin', function () {
+    $prev = isset( $GLOBALS['swda_options']['swda_nama_universitas'] ) ? $GLOBALS['swda_options']['swda_nama_universitas'] : null;
+    $GLOBALS['swda_options']['swda_nama_universitas'] = 'STT Kharisma Bangsa';
+    $html = renderSwdaShell( [], [ 'edit_pages' => true, 'manage_options' => true ] );
+    if ( $prev === null ) { unset( $GLOBALS['swda_options']['swda_nama_universitas'] ); } else { $GLOBALS['swda_options']['swda_nama_universitas'] = $prev; }
+
+    SWDATest::assertContains( 'STT Kharisma Bangsa', $html );
+    SWDATest::assertContains( 'id="swda-pengaturan"', $html );
+    SWDATest::assertContains( 'swda_simpan_pengaturan', $html );
+    SWDATest::assertContains( 'name="swda_nama_universitas"', $html );
+
+    $htmlMsg = renderSwdaShell( [ 'swda_msg' => 'pengaturan_tersimpan' ], [ 'edit_pages' => true, 'manage_options' => true ] );
+    SWDATest::assertContains( 'Pengaturan berhasil disimpan', $htmlMsg );
+} );
+
+SWDATest::test( 'banner peringatan muncul di dashboard bila versi migrasi DB belum sesuai SWDA_VERSION', function () {
+    $prev = isset( $GLOBALS['swda_options']['swda_db_version'] ) ? $GLOBALS['swda_options']['swda_db_version'] : null;
+    $GLOBALS['swda_options']['swda_db_version'] = '1.0.3';
+    $html = renderSwdaShell( [], [ 'edit_pages' => true, 'manage_options' => true ] );
+    if ( $prev === null ) { unset( $GLOBALS['swda_options']['swda_db_version'] ); } else { $GLOBALS['swda_options']['swda_db_version'] = $prev; }
+    SWDATest::assertContains( 'swda-db-warning', $html );
+
+    $GLOBALS['swda_options']['swda_db_version'] = SWDA_VERSION;
+    $ok = renderSwdaShell( [], [ 'edit_pages' => true, 'manage_options' => true ] );
+    if ( $prev === null ) { unset( $GLOBALS['swda_options']['swda_db_version'] ); } else { $GLOBALS['swda_options']['swda_db_version'] = $prev; }
+    SWDATest::assertNotContains( 'swda-db-warning', $ok );
 } );
 
 SWDATest::finish();

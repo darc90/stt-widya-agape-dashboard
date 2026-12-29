@@ -23,8 +23,9 @@ require_once SWDA_DIR . 'includes/class-swda-artikel.php';
 require_once SWDA_DIR . 'includes/class-swda-admin.php';
 require_once SWDA_DIR . 'includes/class-swda-public.php';
 
+add_action( 'admin_init', [ 'SWDA_DB', 'maybe_install' ], 1 );
+
 add_action( 'plugins_loaded', function() {
-    SWDA_DB::maybe_install();
     new SWDA_Admin();
     new SWDA_Public();
 } );
@@ -32,7 +33,6 @@ add_action( 'plugins_loaded', function() {
 register_activation_hook( __FILE__, 'swda_activate' );
 function swda_activate() {
     SWDA_DB::install();
-    add_option( 'swda_db_version', SWDA_VERSION );
 }
 
 register_deactivation_hook( __FILE__, 'swda_deactivate' );

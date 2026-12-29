@@ -135,6 +135,27 @@ class SWDA_Admin {
         SWDA_Artikel::handle_post();
 
         $action = isset( $_POST['swda_action'] ) ? sanitize_text_field( $_POST['swda_action'] ) : '';
+        if ( $action === 'simpan_pengaturan' ) {
+            if ( ! current_user_can( 'manage_options' ) ) {
+                wp_die( 'Akses ditolak.' );
+            }
+            check_admin_referer( 'swda_simpan_pengaturan' );
+
+            $nama = sanitize_text_field( isset( $_POST['swda_nama_universitas'] ) ? $_POST['swda_nama_universitas'] : '' );
+            if ( function_exists( 'mb_substr' ) ) {
+                $nama = mb_substr( $nama, 0, 255, 'UTF-8' );
+            } else {
+                $nama = substr( $nama, 0, 255 );
+            }
+            if ( $nama === '' ) {
+                $nama = 'STT Widya Agape';
+            }
+            update_option( 'swda_nama_universitas', $nama );
+
+            wp_safe_redirect( admin_url( 'admin.php?page=swda-dashboard&swda_msg=pengaturan_tersimpan#swda-pengaturan' ) );
+            exit;
+        }
+
         if ( $action !== 'hapus' ) {
             return;
         }
@@ -165,8 +186,9 @@ class SWDA_Admin {
         }
         check_admin_referer( 'swda_hapus_' . $id );
 
-        $wpdb->delete( $wpdb->prefix . $allowed[ $key ], [ 'id' => $id ] );
-        wp_safe_redirect( admin_url( 'admin.php?page=swda-dashboard&swda_msg=dihapus' . $anchors[ $key ] ) );
+        $deleted = $wpdb->delete( $wpdb->prefix . $allowed[ $key ], [ 'id' => $id ] );
+        $msgKey  = ( $deleted === false ) ? ( 'gagal_hapus_' . $key ) : ( 'dihapus_' . $key );
+        wp_safe_redirect( admin_url( 'admin.php?page=swda-dashboard&swda_msg=' . $msgKey . $anchors[ $key ] ) );
         exit;
     }
 
@@ -180,8 +202,13 @@ class SWDA_Admin {
             return;
         }
 
-        if ( isset( $_GET['swda_msg'] ) && $_GET['swda_msg'] === 'dihapus' ) {
-            echo '<div class="swda-notice success">Data telah dihapus.</div>';
+        if ( $table_key !== '' && isset( $_GET['swda_msg'] ) ) {
+            $msg = (string) $_GET['swda_msg'];
+            if ( $msg === 'dihapus_' . $table_key ) {
+                echo '<div class="swda-notice success">Data telah dihapus.</div>';
+            } elseif ( $msg === 'gagal_hapus_' . $table_key ) {
+                echo '<div class="swda-notice error">Data gagal dihapus. Silakan coba lagi.</div>';
+            }
         }
 
         echo '<div class="swda-card swda-table-card">';
