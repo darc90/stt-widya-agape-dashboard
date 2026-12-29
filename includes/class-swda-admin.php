@@ -90,8 +90,13 @@ class SWDA_Admin {
         if ( ! $screen || $screen->id !== 'toplevel_page_swda-dashboard' ) {
             return;
         }
+        wp_enqueue_media();
         wp_enqueue_style( 'swda-admin', SWDA_URL . 'assets/admin.css', [], SWDA_VERSION );
-        wp_enqueue_script( 'swda-admin', SWDA_URL . 'assets/admin.js', [ 'jquery' ], SWDA_VERSION, true );
+        wp_enqueue_script( 'swda-core', SWDA_URL . 'assets/swda-core.js', [], SWDA_VERSION, true );
+        wp_localize_script( 'swda-core', 'SWDA_CORE_CONFIG', [
+            'artikelFormUrl' => SWDA_Artikel::form_url(),
+        ] );
+        wp_enqueue_script( 'swda-admin', SWDA_URL . 'assets/admin.js', [ 'jquery', 'swda-core' ], SWDA_VERSION, true );
     }
 
     /**
@@ -104,11 +109,13 @@ class SWDA_Admin {
         }
         echo '<style>
             #adminmenumain, #wpadminbar, #wpfooter, .notice, .update-nag { display: none !important; }
-            #wpcontent, #wpfooter { margin-left: 0 !important; padding-left: 0 !important; }
+            #wpcontent { margin-left: 0 !important; padding-left: 0 !important; }
+            #wpfooter { margin-left: 0 !important; padding-left: 0 !important; }
             html.wp-toolbar { padding-top: 0 !important; }
-            #wpbody-content { padding-bottom: 0; }
+            #wpbody-content { padding: 0 !important; }
+            #wpbody-content > .wrap { margin: 0; }
             .wrap { margin: 0; }
-            body { background: #eef2f7; }
+            body { background: #FAF8F5; }
         </style>';
     }
 
