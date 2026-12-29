@@ -33,7 +33,7 @@
         <span class="dashicons dashicons-admin-generic"></span><span>Pengaturan</span>
       </a>
       <?php if ( current_user_can( 'manage_options' ) ) : ?>
-      <a href="<?php echo esc_url( admin_url( 'index.php?swda_wp=1' ) ); ?>" class="swda-link swda-link-muted">
+      <a href="<?php echo esc_url( admin_url( 'index.php' ) ); ?>" class="swda-link swda-link-muted">
         <span class="dashicons dashicons-wordpress"></span><span>WP Admin (Asli)</span>
       </a>
       <?php endif; ?>
@@ -94,7 +94,7 @@
             </form>
           </div>
         </div>
-        <p class="swda-note">Mode develop: semua role diarahkan ke dashboard ini. Administrator tetap bisa buka WP Admin asli lewat menu "WP Admin (Asli)".</p>
+        <p class="swda-note">Non-admin dengan akses diarahkan ke dashboard custom ini. Administrator tetap masuk ke WP Admin asli.</p>
       </section>
     </div>
   </div>

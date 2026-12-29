@@ -50,16 +50,15 @@ class SWDA_Admin {
     }
 
     /**
-     * Arahkan dashboard bawaan WP (index.php) ke dashboard STT.
-     * Sementara masa develop: berlaku untuk semua role (termasuk Administrator).
-     * Admin tetap bisa buka WP dashboard asli via ?swda_wp=1.
+     * Arahkan dashboard bawaan WP (index.php) ke dashboard STT untuk non-admin.
+     * Administrator selalu tetap ke WP Admin asli (tidak diarahkan).
      */
     public function redirect_non_admin_from_wp_dashboard() {
         if ( ! is_user_logged_in() ) {
             return;
         }
-        if ( isset( $_GET['swda_wp'] ) && $_GET['swda_wp'] === '1' && current_user_can( 'manage_options' ) ) {
-            return; // Bypass: admin boleh buka WP dashboard asli.
+        if ( current_user_can( 'manage_options' ) ) {
+            return; // Administrator tetap ke WP Admin asli.
         }
         global $pagenow;
         if ( $pagenow === 'index.php' && ! ( defined( 'DOING_AJAX' ) && DOING_AJAX ) ) {
@@ -69,10 +68,14 @@ class SWDA_Admin {
     }
 
     /**
-     * Setelah login, arahkan ke dashboard STT (sementara untuk semua role yang punya akses).
+     * Setelah login: non-admin dengan akses ke dashboard STT diarahkan ke dashboard STT,
+     * sedangkan Administrator tetap ke WP Admin asli.
      */
     public function login_redirect( $redirect_to, $requested_redirect_to, $user ) {
         if ( ! $user || is_wp_error( $user ) ) {
+            return $redirect_to;
+        }
+        if ( user_can( $user, 'manage_options' ) ) {
             return $redirect_to;
         }
         if ( user_can( $user, self::cap() ) ) {
