@@ -1,0 +1,86 @@
+/* Reset WP chrome space when our style is active on this page */
+.swda-app { display: flex; min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #eef2f7; margin: -10px -20px -20px -20px; }
+
+/* Sidebar */
+.swda-sidebar {
+  width: 260px; min-width: 260px;
+  background: #ffffff;
+  border-right: 1px solid #e3e8ef;
+  display: flex; flex-direction: column;
+  min-height: 100vh;
+}
+.swda-brand { display: flex; align-items: center; gap: 12px; padding: 24px 20px; border-bottom: 1px solid #eef2f7; }
+.swda-brand-icon {
+  width: 42px; height: 42px; border-radius: 10px;
+  background: linear-gradient(135deg, #1a56a0, #2d7dd2);
+  color: #fff; font-weight: 700; font-size: 15px;
+  display: flex; align-items: center; justify-content: center;
+}
+.swda-brand-title { font-size: 15px; font-weight: 700; color: #1f2d3d; line-height: 1.2; }
+.swda-brand-sub { font-size: 12px; color: #7a8a9a; margin-top: 2px; }
+
+.swda-menu-label { padding: 20px 20px 8px; font-size: 11px; font-weight: 700; color: #9aa6b2; letter-spacing: .6px; }
+.swda-nav { padding: 0 10px; }
+.swda-link {
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 14px; margin-bottom: 2px;
+  border-radius: 8px; color: #4a5a6a; text-decoration: none;
+  font-size: 14px; transition: all .15s;
+}
+.swda-link:hover { background: #f0f5fb; color: #1a56a0; }
+.swda-link.active { background: #e8f1fb; color: #1a56a0; font-weight: 600; }
+.swda-link .dashicons { font-size: 18px; width: 18px; height: 18px; color: inherit; }
+.swda-link-muted { color: #7a8a9a; }
+.swda-link-muted:hover { color: #4a5a6a; background: #f7f8fa; }
+
+.swda-sidebar-foot { margin-top: auto; padding: 16px 16px 24px; border-top: 1px solid #eef2f7; }
+.swda-user { display: flex; align-items: center; gap: 10px; }
+.swda-user img { border-radius: 50%; }
+.swda-user-name { font-size: 13px; font-weight: 600; color: #1f2d3d; }
+.swda-user-role { font-size: 11px; color: #7a8a9a; }
+
+/* Main */
+.swda-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.swda-topbar {
+  background: #fff; border-bottom: 1px solid #e3e8ef;
+  padding: 22px 32px; display: flex; align-items: center; justify-content: space-between;
+}
+.swda-page-title { margin: 0; font-size: 24px; font-weight: 700; color: #1f2d3d; }
+.swda-page-sub { margin: 4px 0 0; font-size: 13px; color: #7a8a9a; }
+.swda-btn-ghost {
+  display: inline-block; padding: 9px 16px; border: 1px solid #d5dce5;
+  border-radius: 8px; color: #1a56a0; text-decoration: none; font-size: 13px; font-weight: 500; background: #fff;
+}
+.swda-btn-ghost:hover { background: #f0f5fb; }
+
+.swda-content { padding: 28px 32px; flex: 1; }
+.swda-panel { display: none; }
+.swda-panel.active { display: block; }
+
+.swda-panel-block { background: #fff; border: 1px solid #e3e8ef; border-radius: 10px; overflow: hidden; }
+.swda-panel-head { padding: 16px 20px; border-bottom: 1px solid #eef2f7; }
+.swda-panel-head h3 { margin: 0; font-size: 15px; color: #1f2d3d; }
+
+.swda-table-wrap { overflow-x: auto; }
+.swda-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.swda-table th, .swda-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #eef2f7; }
+.swda-table th { background: #f8fafc; color: #5a6a7a; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .3px; }
+.swda-table tr:hover td { background: #fafcff; }
+.swda-empty { color: #8a96a3; text-align: center; padding: 28px 16px; }
+
+.swda-btn-danger {
+  background: #fff; color: #d64545; border: 1px solid #f0caca;
+  padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;
+}
+.swda-btn-danger:hover { background: #fff5f5; }
+
+.swda-form-wrap { padding: 20px; }
+.swda-note { margin-top: 16px; font-size: 12px; color: #7a8a9a; }
+.swda-notice.success { background: #ecf9f0; color: #1f7a3a; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; border: 1px solid #ccebd6; }
+
+@media (max-width: 900px) {
+  .swda-app { flex-direction: column; margin: 0; }
+  .swda-sidebar { width: 100%; min-width: 0; min-height: auto; }
+  .swda-content { padding: 16px; }
+  .swda-topbar { padding: 16px; flex-direction: column; align-items: flex-start; gap: 12px; }
+}

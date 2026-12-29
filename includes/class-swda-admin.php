@@ -1,0 +1,159 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+class SWDA_Admin {
+
+    public function __construct() {
+        add_action( 'admin_menu', [ $this, 'add_menu' ] );
+        add_action( 'admin_init', [ $this, 'settings' ] );
+        add_action( 'admin_init', [ $this, 'redirect_non_admin_from_wp_dashboard' ] );
+        add_action( 'admin_enqueue_scripts', [ $this, 'enqueue' ] );
+        add_filter( 'login_redirect', [ $this, 'login_redirect' ], 10, 3 );
+        add_action( 'admin_head', [ $this, 'hide_wp_chrome_on_swda' ] );
+    }
+
+    /**
+     * Capability untuk akses dashboard STT.
+     * Admin (manage_options) selalu bisa. Non-admin butuh minimal edit_pages.
+     */
+    public static function cap() {
+        return 'edit_pages';
+    }
+
+    public function add_menu() {
+        add_menu_page(
+            'STT Widya Agape Dashboard',
+            'STT Dashboard',
+            self::cap(),
+            'swda-dashboard',
+            [ $this, 'render' ],
+            'dashicons-welcome-learn-more',
+            2
+        );
+    }
+
+    public function settings() {
+        register_setting( 'swda', 'swda_nama_universitas', [
+            'type' => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+            'default' => 'STT Widya Agape',
+        ] );
+        add_settings_section( 'swda_main', 'Identitas', '__return_false', 'swda' );
+        add_settings_field( 'swda_nama_universitas', 'Nama Universitas', [ $this, 'field_nama' ], 'swda', 'swda_main' );
+    }
+
+    public function field_nama() {
+        $val = esc_attr( get_option( 'swda_nama_universitas', 'STT Widya Agape' ) );
+        echo "<input type='text' name='swda_nama_universitas' value='{$val}' class='regular-text' />";
+    }
+
+    /**
+     * Arahkan dashboard bawaan WP (index.php) ke dashboard STT.
+     * Sementara masa develop: berlaku untuk semua role (termasuk Administrator).
+     * Admin tetap bisa buka WP dashboard asli via ?swda_wp=1.
+     */
+    public function redirect_non_admin_from_wp_dashboard() {
+        if ( ! is_user_logged_in() ) {
+            return;
+        }
+        if ( isset( $_GET['swda_wp'] ) && $_GET['swda_wp'] === '1' && current_user_can( 'manage_options' ) ) {
+            return; // Bypass: admin boleh buka WP dashboard asli.
+        }
+        global $pagenow;
+        if ( $pagenow === 'index.php' && ! ( defined( 'DOING_AJAX' ) && DOING_AJAX ) ) {
+            wp_safe_redirect( admin_url( 'admin.php?page=swda-dashboard' ) );
+            exit;
+        }
+    }
+
+    /**
+     * Setelah login, arahkan ke dashboard STT (sementara untuk semua role yang punya akses).
+     */
+    public function login_redirect( $redirect_to, $requested_redirect_to, $user ) {
+        if ( ! $user || is_wp_error( $user ) ) {
+            return $redirect_to;
+        }
+        if ( user_can( $user, self::cap() ) ) {
+            return admin_url( 'admin.php?page=swda-dashboard' );
+        }
+        return $redirect_to;
+    }
+
+    public function enqueue() {
+        $screen = get_current_screen();
+        if ( ! $screen || $screen->id !== 'toplevel_page_swda-dashboard' ) {
+            return;
+        }
+        wp_enqueue_style( 'swda-admin', SWDA_URL . 'assets/admin.css', [], SWDA_VERSION );
+        wp_enqueue_script( 'swda-admin', SWDA_URL . 'assets/admin.js', [ 'jquery' ], SWDA_VERSION, true );
+    }
+
+    /**
+     * Sembunyikan chrome wp-admin saat di halaman STT agar terasa seperti dashboard custom.
+     */
+    public function hide_wp_chrome_on_swda() {
+        $screen = get_current_screen();
+        if ( ! $screen || $screen->id !== 'toplevel_page_swda-dashboard' ) {
+            return;
+        }
+        echo '<style>
+            #adminmenumain, #wpadminbar, #wpfooter, .notice, .update-nag { display: none !important; }
+            #wpcontent, #wpfooter { margin-left: 0 !important; padding-left: 0 !important; }
+            html.wp-toolbar { padding-top: 0 !important; }
+            #wpbody-content { padding-bottom: 0; }
+            .wrap { margin: 0; }
+            body { background: #eef2f7; }
+        </style>';
+    }
+
+    public function render() {
+        if ( ! current_user_can( self::cap() ) ) {
+            wp_die( 'Anda tidak memiliki akses ke halaman ini.' );
+        }
+        require SWDA_DIR . 'includes/admin-view.php';
+    }
+
+    public static function tabel( $tabel, $label, $fields, $id_field = 'id' ) {
+        global $wpdb;
+        $msg = '';
+        if ( isset( $_POST['swda_action'] ) && $_POST['swda_action'] === 'hapus' && isset( $_POST['swda_id'] ) && current_user_can( self::cap() ) ) {
+            check_admin_referer( 'swda_hapus_' . intval( $_POST['swda_id'] ) );
+            $wpdb->delete( $tabel, [ $id_field => intval( $_POST['swda_id'] ) ] );
+            $msg = '<div class="swda-notice success">Data dihapus.</div>';
+        }
+        echo $msg;
+        echo "<div class='swda-panel-block'>";
+        echo "<div class='swda-panel-head'><h3>Daftar {$label}</h3></div>";
+        echo "<div class='swda-table-wrap'><table class='swda-table'>
+        <thead><tr>";
+        foreach ( $fields as $f ) {
+            echo "<th>" . esc_html( $f ) . "</th>";
+        }
+        echo "<th>Aksi</th></tr></thead><tbody>";
+        $rows = $wpdb->get_results( "SELECT * FROM {$tabel} ORDER BY {$id_field} DESC" );
+        if ( empty( $rows ) ) {
+            $colspan = count( $fields ) + 1;
+            echo "<tr><td colspan='{$colspan}' class='swda-empty'>Belum ada data.</td></tr>";
+        }
+        foreach ( $rows as $row ) {
+            echo "<tr>";
+            foreach ( $fields as $f ) {
+                $key = strtolower( str_replace( ' ', '_', $f ) );
+                $val = isset( $row->$key ) ? $row->$key : '';
+                echo "<td>" . esc_html( (string) $val ) . "</td>";
+            }
+            $id = intval( $row->$id_field );
+            echo "<td>";
+            echo "<form method='post' style='display:inline;' onsubmit=\"return confirm('Yakin menghapus data ini?')\">";
+            wp_nonce_field( 'swda_hapus_' . $id );
+            echo "<input type='hidden' name='swda_action' value='hapus'>";
+            echo "<input type='hidden' name='swda_id' value='" . esc_attr( $id ) . "'>";
+            echo "<button class='swda-btn-danger'>Hapus</button>";
+            echo "</form></td>";
+            echo "</tr>";
+        }
+        echo "</tbody></table></div></div>";
+    }
+}
