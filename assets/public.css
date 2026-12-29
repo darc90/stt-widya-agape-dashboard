@@ -1,0 +1,100 @@
+.swda-public-artikel {
+  --swda-pub-navy: #0B2242;
+  --swda-pub-emerald: #0D6437;
+  --swda-pub-gold: #A37939;
+  --swda-pub-border: #E5E0D9;
+  --swda-pub-muted: #6B7686;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 24px;
+  margin: 24px 0;
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  color: var(--swda-pub-navy);
+}
+.swda-public-artikel *,
+.swda-public-artikel *::before,
+.swda-public-artikel *::after {
+  box-sizing: border-box;
+}
+.swda-pub-card {
+  display: flex;
+  flex-direction: column;
+  background: #FFFFFF;
+  border: 1px solid var(--swda-pub-border);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(11, 34, 66, 0.04);
+}
+.swda-pub-thumb-wrap {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #FAF8F5;
+}
+.swda-pub-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  margin: 0;
+}
+.swda-pub-body {
+  padding: 20px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.swda-pub-kategori {
+  display: inline-block;
+  align-self: flex-start;
+  margin-bottom: 10px;
+  padding: 3px 10px;
+  border-radius: 5px;
+  background: #F7F0E2;
+  color: var(--swda-pub-gold);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.swda-pub-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--swda-pub-navy);
+}
+.swda-pub-meta {
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  color: var(--swda-pub-muted);
+}
+.swda-pub-meta-sep {
+  margin: 0 6px;
+  color: #C5BFB5;
+}
+.swda-pub-content {
+  font-size: 14px;
+  line-height: 1.7;
+  color: #2F3E56;
+}
+.swda-pub-content p {
+  margin: 0 0 10px;
+}
+.swda-pub-content p:last-child {
+  margin-bottom: 0;
+}
+.swda-pub-content img {
+  max-width: 100%;
+  height: auto;
+}
+.swda-pub-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 32px 20px;
+  background: #FAF8F5;
+  border: 1px dashed var(--swda-pub-border);
+  border-radius: 12px;
+  text-align: center;
+  color: var(--swda-pub-muted);
+  font-size: 14px;
+}
