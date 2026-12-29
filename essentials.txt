@@ -1,0 +1,57 @@
+=== Esensi dari sesi lama (ses_d3fc492c4ffdP7B6Za04xHQiJN) ===
+
+1. Keputusan utama desain v1.2.0:
+   - Artikel dipindah menjadi Posts WordPress asli (post).
+   - Biaya Fakultas: 1 item swda_biaya = 1 paket kelas; seed 4 paket dari feePackages; baris biaya per mata kuliah lama tidak disalin.
+   - Dosen: 2 CPT terpisah (swda_dosen, swda_jadwal).
+   - Event: lengkap dengan poster & link pendaftaran di swda_event.
+   - Foto: untuk halaman Gallery (CPT swda_foto dengan foto_url, keterangan, album).
+   - Program Studi tidak dijadikan modul (ditulis manual di Elementor).
+
+2. Kontrak utama (sudah tertulis lengkap di dokumen desain, jangan ditulis ulang):
+   - File baru: includes/class-swda-cpt.php (SWDA_CPT), includes/class-swda-migration.php (SWDA_Migration), includes/class-swda-calc.php (SWDA_Calc), assets/swda-calc-core.js, assets/public-calculator.js.
+   - Hook urutan: init (registrasi CPT + meta) sebelum admin_init (prio 1 SWDA_DB::maybe_install, prio 2 SWDA_Migration::maybe_run(), prio 5 SWDA_Admin::handle_post).
+   - CPT args: public => true, show_ui => true, show_in_menu => false, show_in_rest => true, publicly_queryable => true, exclude_from_search => false, has_archive => false, rewrite => false, capability_type => 'post', map_meta_cap => false, capabilities lengkap (edit_post, read_post, delete_post, edit_posts, edit_others_posts, publish_posts, read_private_posts, delete_posts, create_posts, delete_private_posts, delete_published_posts, delete_others_posts, edit_private_posts, edit_published_posts).
+   - Supports per CPT: swda_biaya ['title','page-attributes']; swda_dosen ['title','editor','thumbnail','page-attributes']; swda_jadwal ['title']; swda_event ['title','editor','thumbnail']; swda_foto ['title','thumbnail'].
+   - Nama input form: judul, isi, penulis, tanggal, gambar_url, gambar_id, kategori_ids[], kategori_baru.
+   - Meta simpan selalu walau kosong (update_post_meta), integer cast (int) saat dibaca, featured disimpan '1'/'0'.
+   - Field mirror mata_kuliah di swda_jadwal diambil dari post_title.
+
+3. Aturan validasi & kode error:
+   - default_sks rentang 1–24, default 20 (seed S3=1).
+   - unit_type: sks | flat default sks.
+   - rate: int Rp >= 0.
+   - biaya_pendaftaran, daftar_ulang, biaya_perpus, biaya_ujian, biaya_wisuda, biaya_cuti (hanya tabel perbandingan, tidak masuk kalkulator), biaya_jas.
+   - email validasi via sanitize_email; bila mentah non-kosong & !is_email => error email_tidak_valid.
+   - gambar_wajib: bila $gid > 0 atau $foto_url !== '' else error gambar_wajib.
+   - hari whitelist Senin..Sabtu default Senin; hari aneh Minggu => Senin.
+   - jam_mulai/jam_selesai format HH:MM regex; jam_selesai > jam_mulai.
+   - link_pendaftaran harus diawali http:// atau https:// dan lolos filter_var(FILTER_VALIDATE_URL).
+   - gambar_event (poster) sama seperti gambar lainnya.
+
+4. Shortcode & kalkulator:
+   - 9 shortcode: [swda_artikel], [swda_foto album limit], [swda_dosen tipe limit], [swda_jadwal_dosen], [swda_jadwal_event], [swda_biaya_tabel], [swda_biaya_fakultas] (alias ke biaya_tabel), [swda_biaya_rincian id wa], [swda_kalkulator_biaya title].
+   - Kalkulator paket data disimpan di atribut data-packages (JSON) di root .swda-calc; data-wa benar.
+   - Rumus & template pesa WA identik antara PHP SWDA_Calc dan JS swda-calc-core.js.
+   - Normalisasi nomor WA: 0 => '', 8 => '62', '+62' tetap, kosong => ''.
+
+5. Migrasi data lama:
+   - 4 tabel lama dibiarkan di DB sebagai cadangan.
+   - Flag swda_migrated_v120 hanya di-set bila total failed === 0.
+   - Idempoten: jalankan maybe_run() kedua kali => tidak ada post baru.
+   - Tabel lama di $wpdb->data tetap utuh jumlah barisnya.
+   - Seed 4 paket persis dari feePackages (default_sks 20,20,12,1; featured '1','0','0','0'; paket 4 unit_type flat rate 8.000.000).
+
+6. Builder check & persetujuan:
+   - Hard gate persetujuan user sebelum kode produk.
+   - Setelah disetujui, hanya invoke writing-plans.
+   - Build check 1 ronde sebelum serah desain.
+
+7. Catatan tambahan:
+   - non-admin perlu upload_files untuk Media Library.
+   - 5 tabel lama tetap tersimpan sebagai cadangan.
+   - meta bisnis selalu disimpan walau kosong untuk dropdown Post Custom Field Elementor.
+   - penghapusan lewat Sampah (wp_trash_post) demi keamanan & anti-duplikat migrasi.
+   - data-packages di atribut HTML demi multi-instance & Elementor editor.
+
+=== Akhir esensi ===

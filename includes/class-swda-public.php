@@ -92,7 +92,7 @@ class SWDA_Public {
         $query = null;
 
         $out = '<div class="swda-foto">';
-        if ( $query ) {
+        if ( ! empty( $rows ) ) {
             foreach ( $rows as $r ) {
                 $judul = $r->post_title;
                 $file  = get_post_meta( $r->ID, 'file', true ) ?: '';

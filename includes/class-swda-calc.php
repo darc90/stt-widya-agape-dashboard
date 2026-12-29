@@ -125,7 +125,7 @@ class SWDA_Calc {
                     'harga'       => $harga,
                     'terpilih'    => $val,
                     'sisa_total' => $running - $val,
-                };
+                ];
                 $running -= $val;
             }
         }
