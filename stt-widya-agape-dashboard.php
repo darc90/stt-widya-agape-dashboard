@@ -19,6 +19,7 @@ define( 'SWDA_URL', plugin_dir_url( __FILE__ ) );
 define( 'SWDA_SLUG', 'stt-widya-agape-dashboard' );
 
 require_once SWDA_DIR . 'includes/class-swda-db.php';
+require_once SWDA_DIR . 'includes/class-swda-artikel.php';
 require_once SWDA_DIR . 'includes/class-swda-admin.php';
 require_once SWDA_DIR . 'includes/class-swda-public.php';
 

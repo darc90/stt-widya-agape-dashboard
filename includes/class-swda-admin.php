@@ -8,6 +8,7 @@ class SWDA_Admin {
     public function __construct() {
         add_action( 'admin_menu', [ $this, 'add_menu' ] );
         add_action( 'admin_init', [ $this, 'settings' ] );
+        add_action( 'admin_init', [ $this, 'handle_post' ], 5 );
         add_action( 'admin_init', [ $this, 'redirect_non_admin_from_wp_dashboard' ] );
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue' ] );
         add_filter( 'login_redirect', [ $this, 'login_redirect' ], 10, 3 );
@@ -118,14 +119,53 @@ class SWDA_Admin {
         require SWDA_DIR . 'includes/admin-view.php';
     }
 
+    /**
+     * Proses semua POST modul dashboard di admin_init (sebelum output HTML).
+     * Seluruh aksi yang dikenali berakhir dengan wp_safe_redirect() + exit.
+     */
+    public function handle_post() {
+        global $wpdb;
+        SWDA_Artikel::handle_post();
+
+        $action = isset( $_POST['swda_action'] ) ? sanitize_text_field( $_POST['swda_action'] ) : '';
+        if ( $action !== 'hapus' ) {
+            return;
+        }
+
+        $allowed = [
+            'foto'          => 'swda_foto',
+            'biaya'         => 'swda_biaya_fakultas',
+            'jadwal_dosen'  => 'swda_jadwal_dosen',
+            'jadwal_event'  => 'swda_jadwal_event',
+        ];
+        $anchors = [
+            'foto'          => '#swda-foto',
+            'biaya'         => '#swda-biaya',
+            'jadwal_dosen'  => '#swda-jadwal-dosen',
+            'jadwal_event'  => '#swda-jadwal-event',
+        ];
+
+        $key = isset( $_POST['swda_table'] ) ? (string) $_POST['swda_table'] : '';
+        if ( ! isset( $allowed[ $key ] ) ) {
+            wp_die( 'Modul tidak dikenal.' );
+        }
+        $id = isset( $_POST['swda_id'] ) ? intval( $_POST['swda_id'] ) : 0;
+        if ( $id <= 0 ) {
+            wp_die( 'ID data tidak valid.' );
+        }
+        if ( ! current_user_can( self::cap() ) ) {
+            wp_die( 'Akses ditolak.' );
+        }
+        check_admin_referer( 'swda_hapus_' . $id );
+
+        $wpdb->delete( $wpdb->prefix . $allowed[ $key ], [ 'id' => $id ] );
+        wp_safe_redirect( admin_url( 'admin.php?page=swda-dashboard&swda_msg=dihapus' . $anchors[ $key ] ) );
+        exit;
+    }
+
     public static function tabel( $tabel, $label, $fields, $id_field = 'id' ) {
         global $wpdb;
-        $msg = '';
-        if ( isset( $_POST['swda_action'] ) && $_POST['swda_action'] === 'hapus' && isset( $_POST['swda_id'] ) && current_user_can( self::cap() ) ) {
-            check_admin_referer( 'swda_hapus_' . intval( $_POST['swda_id'] ) );
-            $wpdb->delete( $tabel, [ $id_field => intval( $_POST['swda_id'] ) ] );
-            $msg = '<div class="swda-notice success">Data dihapus.</div>';
-        }
+        $msg = isset( $_GET['swda_msg'] ) && $_GET['swda_msg'] === 'dihapus' ? '<div class="swda-notice success">Data dihapus.</div>' : '';
         echo $msg;
         echo "<div class='swda-panel-block'>";
         echo "<div class='swda-panel-head'><h3>Daftar {$label}</h3></div>";
