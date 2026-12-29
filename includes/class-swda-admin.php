@@ -20,7 +20,7 @@ class SWDA_Admin {
      * Admin (manage_options) selalu bisa. Non-admin butuh minimal edit_pages.
      */
     public static function cap() {
-        return 'edit_pages';
+        return 'edit_posts';
     }
 
     public function add_menu() {

@@ -111,17 +111,21 @@ $menuUtama = [
             SWDA_Artikel::render_list();
         }
         ?>
+        <?php if ( $canManage ) : ?>
         <div class="swda-shortcode-box">
           <div class="swda-shortcode-info"><strong>Shortcode tampilan publik:</strong> <code>[swda_artikel]</code><span>Tempel shortcode ini di halaman atau postingan WordPress untuk menampilkan artikel berstatus Terbit.</span></div>
           <button type="button" class="swda-btn-outline swda-btn-sm swda-copy-shortcode" data-shortcode="[swda_artikel]">Salin</button>
         </div>
+        <?php endif; ?>
       </section>
 
       <section id="swda-foto" class="swda-panel">
+        <?php if ( $canManage ) : ?>
         <div class="swda-shortcode-box">
           <div class="swda-shortcode-info"><strong>Shortcode tampilan publik:</strong> <code>[swda_foto]</code><span>Tempel shortcode ini di halaman atau postingan WordPress untuk menampilkan daftar foto.</span></div>
           <button type="button" class="swda-btn-outline swda-btn-sm swda-copy-shortcode" data-shortcode="[swda_foto]">Salin</button>
         </div>
+        <?php endif; ?>
         <?php SWDA_Admin::tabel( $wpdb->prefix . 'swda_foto', 'Foto', [
             'judul'      => 'Judul',
             'file'       => 'URL File',
@@ -131,10 +135,12 @@ $menuUtama = [
       </section>
 
       <section id="swda-biaya" class="swda-panel">
+        <?php if ( $canManage ) : ?>
         <div class="swda-shortcode-box">
           <div class="swda-shortcode-info"><strong>Shortcode tampilan publik:</strong> <code>[swda_biaya_fakultas]</code><span>Tempel shortcode ini di halaman atau postingan WordPress untuk menampilkan tabel biaya.</span></div>
           <button type="button" class="swda-btn-outline swda-btn-sm swda-copy-shortcode" data-shortcode="[swda_biaya_fakultas]">Salin</button>
         </div>
+        <?php endif; ?>
         <p class="swda-inline-note">Daftar di bawah menampilkan data tersimpan. Form input &amp; struktur tabel Biaya Fakultas (sesuai tabel biaya PMB) akan diaktifkan pada tahap berikutnya.</p>
         <?php SWDA_Admin::tabel( $wpdb->prefix . 'swda_biaya_fakultas', 'Biaya Fakultas', [
             'fakultas'      => 'Fakultas',
@@ -147,10 +153,12 @@ $menuUtama = [
       </section>
 
       <section id="swda-jadwal-dosen" class="swda-panel">
+        <?php if ( $canManage ) : ?>
         <div class="swda-shortcode-box">
           <div class="swda-shortcode-info"><strong>Shortcode tampilan publik:</strong> <code>[swda_jadwal_dosen]</code><span>Tempel shortcode ini di halaman atau postingan WordPress untuk menampilkan jadwal dosen.</span></div>
           <button type="button" class="swda-btn-outline swda-btn-sm swda-copy-shortcode" data-shortcode="[swda_jadwal_dosen]">Salin</button>
         </div>
+        <?php endif; ?>
         <?php SWDA_Admin::tabel( $wpdb->prefix . 'swda_jadwal_dosen', 'Jadwal Dosen', [
             'dosen'       => 'Dosen',
             'mata_kuliah' => 'Mata Kuliah',
@@ -162,10 +170,12 @@ $menuUtama = [
       </section>
 
       <section id="swda-jadwal-event" class="swda-panel">
+        <?php if ( $canManage ) : ?>
         <div class="swda-shortcode-box">
           <div class="swda-shortcode-info"><strong>Shortcode tampilan publik:</strong> <code>[swda_jadwal_event]</code><span>Tempel shortcode ini di halaman atau postingan WordPress untuk menampilkan agenda kampus.</span></div>
           <button type="button" class="swda-btn-outline swda-btn-sm swda-copy-shortcode" data-shortcode="[swda_jadwal_event]">Salin</button>
         </div>
+        <?php endif; ?>
         <?php SWDA_Admin::tabel( $wpdb->prefix . 'swda_jadwal_event', 'Jadwal Event', [
             'judul'      => 'Judul',
             'tanggal'    => 'Tanggal',
