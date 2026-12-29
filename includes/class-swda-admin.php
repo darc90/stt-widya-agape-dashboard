@@ -33,6 +33,37 @@ class SWDA_Admin {
             'dashicons-welcome-learn-more',
             2
         );
+
+        // Add Dashboard sub-menu (pointing to same page)
+        add_submenu_page(
+            'swda-dashboard',
+            'Dashboard',
+            'Dashboard',
+            self::cap(),
+            'swda-dashboard',
+            [ $this, 'render' ]
+        );
+
+        // Add 5 CPT sub-menus
+        $cpt_labels = [
+            'swda_foto'       => 'Foto',
+            'swda_biaya'      => 'Biaya Fakultas',
+            'swda_dosen'      => 'Dosen',
+            'swda_jadwal'     => 'Jadwal',
+            'swda_event'      => 'Event',
+        ];
+
+        foreach ( $cpt_labels as $cpt_key => $label ) {
+            add_submenu_page(
+                'swda-dashboard',
+                $label,
+                $label,
+                self::cap(),
+                $cpt_key,
+                [ $this, 'render_cpt_menu' ],
+                'dashicons-media-default'
+            );
+        }
     }
 
     public function settings() {
@@ -118,6 +149,28 @@ class SWDA_Admin {
             .wrap { margin: 0; }
             body { background: #FAF8F5; }
         </style>';
+    }
+
+    public function render_cpt_menu( $cpt_key ) {
+        // Map CPT key to table configuration
+        $cpt_tables = [
+            'foto'          => [ 'swda_foto', 'Foto', [ 'judul' => 'Judul', 'file' => 'URL File', 'keterangan' => 'Keterangan' ], 'foto' ],
+            'biaya'         => [ 'swda_biaya_fakultas', 'Biaya Fakultas', [ 'fakultas' => 'Fakultas', 'program_studi' => 'Program Studi', 'biaya' => 'Biaya', 'mata_kuliah' => 'Mata Kuliah', 'semester' => 'Semester', 'tahun_ajaran' => 'Tahun Ajaran' ], 'biaya' ],
+            'jadwal_dosen'  => [ 'swda_jadwal_dosen', 'Jadwal Dosen', [ 'dosen' => 'Dosen', 'mata_kuliah' => 'Mata Kuliah', 'hari' => 'Hari', 'jam_mulai' => 'Jam Mulai', 'jam_selesai' => 'Jam Selesai', 'ruangan' => 'Ruangan' ], 'jadwal_dosen' ],
+            'jadwal_event'  => [ 'swda_jadwal_event', 'Jadwal Event', [ 'judul' => 'Judul', 'tanggal' => 'Tanggal', 'waktu' => 'Waktu', 'lokasi' => 'Lokasi', 'keterangan' => 'Keterangan' ], 'jadwal_event' ],
+        ];
+
+        $table = $cpt_tables[ $cpt_key ] ?? null;
+        if ( ! $table ) {
+            echo '<div class="swda-notice error">CPT tidak dikenali.</div>';
+            return;
+        }
+
+        list( $table_prefix, $label, $fields, $table_key ) = $table;
+        if ( ! current_user_can( self::cap() ) ) {
+            wp_die( 'Anda tidak memiliki akses ke halaman ini.' );
+        }
+        SWDA_Admin::tabel( $table_prefix, $label, $fields, $table_key );
     }
 
     public function render() {
