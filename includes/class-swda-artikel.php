@@ -211,4 +211,200 @@ class SWDA_Artikel {
             exit;
         }
     }
+    public static function form_url( $id = 0 ) {
+        $url = 'admin.php?page=swda-dashboard&swda_form=artikel';
+        if ( $id ) {
+            $url .= '&id=' . (int) $id;
+        }
+        return admin_url( $url );
+    }
+
+    public static function list_url() {
+        return admin_url( 'admin.php?page=swda-dashboard#swda-artikel' );
+    }
+
+    private static function render_notice() {
+        if ( empty( $_GET['swda_msg'] ) ) {
+            return;
+        }
+        $msg = sanitize_text_field( $_GET['swda_msg'] );
+        $map = [
+            'tersimpan'    => [ 'success', 'Perubahan artikel berhasil disimpan.' ],
+            'dihapus'      => [ 'success', 'Artikel telah dihapus.' ],
+            'judul_kosong' => [ 'error', 'Judul artikel wajib diisi. Silakan isi judul terlebih dahulu.' ],
+        ];
+        if ( ! isset( $map[ $msg ] ) ) {
+            return;
+        }
+        echo '<div class="swda-notice ' . esc_attr( $map[ $msg ][0] ) . '">' . esc_html( $map[ $msg ][1] ) . '</div>';
+    }
+
+    public static function render_list() {
+        $stats = self::stats();
+        $rows  = self::list_items();
+        $count = count( $rows );
+
+        echo '<div class="swda-artikel-list">';
+        self::render_notice();
+
+        echo '<div class="swda-stats-grid">';
+        $cards = [
+            [ 'total', 'dashicons-admin-post', 'Total Artikel', $stats['total'], 'Semua konten tersimpan', 'navy' ],
+            [ 'publish', 'dashicons-yes-alt', 'Sudah Terbit', $stats['publish'], 'Tampil di website', 'emerald' ],
+            [ 'draft', 'dashicons-edit', 'Masih Draf', $stats['draft'], 'Menunggu tinjauan redaksi', 'gold' ],
+            [ 'updated', 'dashicons-clock', 'Terakhir Diperbarui', $stats['last_label'], 'Aktivitas terbaru artikel', 'slate' ],
+        ];
+        foreach ( $cards as $c ) {
+            echo '<div class="swda-stat-card" data-stat="' . esc_attr( $c[0] ) . '">';
+            echo '<div class="swda-stat-icon is-' . esc_attr( $c[5] ) . '"><span class="dashicons ' . esc_attr( $c[1] ) . '"></span></div>';
+            echo '<div class="swda-stat-body">';
+            echo '<div class="swda-stat-label">' . esc_html( $c[2] ) . '</div>';
+            echo '<div class="swda-stat-value">' . esc_html( (string) $c[3] ) . '</div>';
+            echo '<div class="swda-stat-caption">' . esc_html( $c[4] ) . '</div>';
+            echo '</div></div>';
+        }
+        echo '</div>';
+
+        echo '<div class="swda-card swda-table-card">';
+        echo '<div class="swda-card-head">';
+        echo '<h3>Daftar Artikel</h3>';
+        echo '<p>Gunakan pencarian atau filter status untuk menemukan artikel dengan cepat.</p>';
+        echo '</div>';
+
+        echo '<div class="swda-toolbar">';
+        echo '<div class="swda-search-wrap"><span class="dashicons dashicons-search"></span><input type="search" id="swda-artikel-search" class="swda-search-input" placeholder="Cari judul atau penulis..." autocomplete="off" /></div>';
+        echo '<div class="swda-filter-pills" role="group" aria-label="Filter status artikel">';
+        echo '<button type="button" class="swda-filter-pill active" data-filter="all">Semua</button>';
+        echo '<button type="button" class="swda-filter-pill" data-filter="publish">Terbit</button>';
+        echo '<button type="button" class="swda-filter-pill" data-filter="draft">Draf</button>';
+        echo '</div></div>';
+
+        echo '<div class="swda-table-wrap"><table class="swda-table swda-artikel-table">';
+        echo '<thead><tr><th>Judul</th><th>Penulis</th><th>Status</th><th>Tanggal</th><th class="swda-col-aksi">Aksi</th></tr></thead><tbody>';
+
+        if ( $count === 0 ) {
+            echo '<tr class="swda-empty-row"><td colspan="5" class="swda-empty">Belum ada artikel. Klik "+ Tulis Artikel" di kanan atas untuk menulis artikel pertama.</td></tr>';
+        }
+
+        foreach ( $rows as $r ) {
+            $id = isset( $r->id ) ? (int) $r->id : 0;
+            $judul = isset( $r->judul ) ? (string) $r->judul : '';
+            $penulis = ! empty( $r->penulis ) ? (string) $r->penulis : '—';
+            $kategori = isset( $r->kategori ) ? (string) $r->kategori : '';
+            $statusKey = ( isset( $r->status ) && $r->status === 'publish' ) ? 'publish' : 'draft';
+            $tglRaw = ! empty( $r->tanggal ) ? $r->tanggal : ( isset( $r->created_at ) ? $r->created_at : '' );
+            $searchText = self::lower( $judul . ' ' . $penulis . ' ' . $kategori );
+
+            echo '<tr data-status="' . esc_attr( $statusKey ) . '" data-search="' . esc_attr( $searchText ) . '">';
+            echo '<td><div class="swda-art-title">' . esc_html( $judul ) . '</div>';
+            if ( $kategori !== '' ) {
+                echo '<span class="swda-tag-kategori">' . esc_html( $kategori ) . '</span>';
+            }
+            echo '</td>';
+            echo '<td><div class="swda-author-cell"><span class="swda-avatar-initial">' . esc_html( self::inisial( $penulis ) ) . '</span><span class="swda-author-name">' . esc_html( $penulis ) . '</span></div></td>';
+            echo '<td><span class="swda-status-pill is-' . esc_attr( $statusKey ) . '">' . esc_html( self::status_label( $statusKey ) ) . '</span></td>';
+            echo '<td class="swda-date-cell">' . esc_html( self::format_tanggal( $tglRaw ) ) . '</td>';
+            echo '<td><div class="swda-row-actions">';
+            echo '<a class="swda-icon-btn" href="' . esc_url( self::form_url( $id ) ) . '" title="Edit artikel" aria-label="Edit artikel"><span class="dashicons dashicons-edit"></span></a>';
+            echo '<form method="post" class="swda-inline-form swda-delete-form" style="display:inline;">';
+            wp_nonce_field( 'swda_hapus_artikel_' . $id );
+            echo '<input type="hidden" name="swda_action" value="hapus_artikel" />';
+            echo '<input type="hidden" name="swda_id" value="' . esc_attr( (string) $id ) . '" />';
+            echo '<button type="submit" class="swda-icon-btn swda-icon-danger" title="Hapus artikel" aria-label="Hapus artikel"><span class="dashicons dashicons-trash"></span></button>';
+            echo '</form></div></td>';
+            echo '</tr>';
+        }
+
+        echo '<tr id="swda-no-match" style="display:none;"><td colspan="5" class="swda-empty">Tidak ada artikel yang cocok dengan pencarian atau filter.</td></tr>';
+        echo '</tbody></table></div>';
+        echo '<div class="swda-table-foot">Menampilkan <span id="swda-visible-count">' . esc_html( (string) $count ) . '</span> artikel</div>';
+        echo '</div></div>';
+    }
+
+    public static function render_form( $item = null ) {
+        $isEdit = ( $item !== null && isset( $item->id ) );
+        $id = $isEdit ? (int) $item->id : 0;
+
+        $judul = $isEdit && isset( $item->judul ) ? (string) $item->judul : '';
+        $kategori = $isEdit && isset( $item->kategori ) ? (string) $item->kategori : '';
+        $isi = $isEdit && isset( $item->isi ) ? (string) $item->isi : '';
+        if ( $isEdit && isset( $item->penulis ) && (string) $item->penulis !== '' ) {
+            $penulis = (string) $item->penulis;
+        } else {
+            $u = wp_get_current_user();
+            $penulis = $u && isset( $u->display_name ) ? (string) $u->display_name : '';
+        }
+        $gambar = $isEdit && isset( $item->gambar ) ? (string) $item->gambar : '';
+        $statusKey = ( $isEdit && isset( $item->status ) && $item->status === 'publish' ) ? 'publish' : 'draft';
+
+        if ( $isEdit && ! empty( $item->tanggal ) ) {
+            $tglRaw = (string) $item->tanggal;
+        } elseif ( $isEdit && ! empty( $item->created_at ) ) {
+            $tglRaw = (string) $item->created_at;
+        } else {
+            $tglRaw = current_time( 'mysql' );
+        }
+        $tanggalInput = str_replace( ' ', 'T', substr( $tglRaw, 0, 16 ) );
+
+        echo '<div class="swda-artikel-form-wrap">';
+        echo '<div class="swda-form-topbar"><a class="swda-back-link" href="' . esc_url( self::list_url() ) . '">&larr; Kembali ke Daftar Artikel</a></div>';
+        self::render_notice();
+
+        echo '<form method="post" action="' . esc_url( admin_url( 'admin.php?page=swda-dashboard' ) ) . '" class="swda-artikel-form">';
+        wp_nonce_field( 'swda_save_artikel' );
+        echo '<input type="hidden" name="swda_action" value="save_artikel" />';
+        echo '<input type="hidden" name="swda_id" value="' . esc_attr( (string) $id ) . '" />';
+
+        echo '<div class="swda-form-grid">';
+        echo '<div class="swda-form-main swda-card">';
+        echo '<div class="swda-card-head"><h3>' . esc_html( $isEdit ? 'Edit Artikel' : 'Tulis Artikel Baru' ) . '</h3><p>Lengkapi judul, kategori, dan isi berita atau pengumuman kampus.</p></div>';
+        echo '<div class="swda-form-fields">';
+
+        echo '<div class="swda-field"><label for="swda-judul">Judul Artikel <span class="swda-required">*</span></label>';
+        echo '<input type="text" id="swda-judul" name="judul" class="swda-input" required maxlength="255" value="' . esc_attr( $judul ) . '" placeholder="Masukkan judul artikel..." /></div>';
+
+        echo '<div class="swda-field"><label for="swda-kategori">Kategori / Label</label>';
+        echo '<input type="text" id="swda-kategori" name="kategori" list="swda-kategori-list" class="swda-input" maxlength="80" value="' . esc_attr( $kategori ) . '" placeholder="Contoh: Kuliah Umum" />';
+        echo '<p class="swda-field-hint">Pilih saran atau ketik kategori sendiri (maks. 80 karakter).</p>';
+        echo '<datalist id="swda-kategori-list">';
+        foreach ( [ 'Kuliah Umum', 'Kerja Sama', 'Mutu Akademik', 'Pengumuman', 'Berita' ] as $opt ) {
+            echo '<option value="' . esc_attr( $opt ) . '"></option>';
+        }
+        echo '</datalist></div>';
+
+        echo '<div class="swda-field"><label for="swda_isi">Isi Artikel</label>';
+        wp_editor( $isi, 'swda_isi', [ 'textarea_name' => 'isi', 'media_buttons' => true, 'textarea_rows' => 14 ] );
+        echo '</div>';
+
+        echo '</div></div>';
+
+        echo '<div class="swda-form-side">';
+        echo '<div class="swda-card swda-publish-card"><h4>Publikasi</h4>';
+        echo '<div class="swda-field-status">Status saat ini: <span class="swda-status-pill is-' . esc_attr( $statusKey ) . '">' . esc_html( self::status_label( $statusKey ) ) . '</span></div>';
+
+        echo '<div class="swda-field"><label for="swda-penulis">Penulis</label>';
+        echo '<input type="text" id="swda-penulis" name="penulis" class="swda-input" maxlength="100" value="' . esc_attr( $penulis ) . '" /></div>';
+
+        echo '<div class="swda-field"><label for="swda-tanggal">Tanggal Terbit</label>';
+        echo '<input type="datetime-local" id="swda-tanggal" name="tanggal" class="swda-input" value="' . esc_attr( $tanggalInput ) . '" /></div>';
+
+        echo '<div class="swda-publish-actions">';
+        echo '<button type="submit" name="swda_submit_status" value="publish" class="swda-btn-primary swda-btn-block">Terbitkan</button>';
+        echo '<button type="submit" name="swda_submit_status" value="draft" class="swda-btn-outline swda-btn-block">Simpan sebagai Draf</button>';
+        echo '<a class="swda-btn-ghost swda-btn-block" href="' . esc_url( self::list_url() ) . '">Batal</a>';
+        echo '</div></div>';
+
+        echo '<div class="swda-card swda-thumb-card"><h4>Gambar Sampul</h4>';
+        echo '<div id="swda-gambar-preview" class="swda-gambar-preview">';
+        if ( $gambar !== '' ) {
+            echo '<img src="' . esc_url( $gambar ) . '" alt="" />';
+        }
+        echo '</div>';
+        echo '<input type="hidden" id="swda-gambar-input" name="gambar" value="' . esc_attr( $gambar ) . '" />';
+        echo '<button type="button" id="swda-pilih-gambar" class="swda-btn-outline swda-btn-block">' . esc_html( $gambar !== '' ? 'Ganti Gambar' : 'Pilih Gambar' ) . '</button>';
+        echo '<button type="button" id="swda-hapus-gambar" class="swda-btn-link-danger"' . ( $gambar === '' ? ' style="display:none;"' : '' ) . '>Hapus Gambar</button>';
+        echo '</div></div>';
+
+        echo '</div></form></div>';
+    }
 }

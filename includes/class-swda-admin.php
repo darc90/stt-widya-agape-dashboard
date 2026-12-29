@@ -163,40 +163,58 @@ class SWDA_Admin {
         exit;
     }
 
-    public static function tabel( $tabel, $label, $fields, $id_field = 'id' ) {
+    public static function tabel( $tabel, $label, $fields, $table_key = '' ) {
         global $wpdb;
-        $msg = isset( $_GET['swda_msg'] ) && $_GET['swda_msg'] === 'dihapus' ? '<div class="swda-notice success">Data dihapus.</div>' : '';
-        echo $msg;
-        echo "<div class='swda-panel-block'>";
-        echo "<div class='swda-panel-head'><h3>Daftar {$label}</h3></div>";
-        echo "<div class='swda-table-wrap'><table class='swda-table'>
-        <thead><tr>";
-        foreach ( $fields as $f ) {
-            echo "<th>" . esc_html( $f ) . "</th>";
+        if ( ! preg_match( '/^[a-zA-Z0-9_]+$/', (string) $tabel ) ) {
+            return;
         }
-        echo "<th>Aksi</th></tr></thead><tbody>";
-        $rows = $wpdb->get_results( "SELECT * FROM {$tabel} ORDER BY {$id_field} DESC" );
+        $columns = is_array( $fields ) ? $fields : [];
+        if ( empty( $columns ) ) {
+            return;
+        }
+
+        if ( isset( $_GET['swda_msg'] ) && $_GET['swda_msg'] === 'dihapus' ) {
+            echo '<div class="swda-notice success">Data telah dihapus.</div>';
+        }
+
+        echo '<div class="swda-card swda-table-card">';
+        echo '<div class="swda-card-head"><h3>Daftar ' . esc_html( $label ) . '</h3></div>';
+        echo '<div class="swda-table-wrap"><table class="swda-table"><thead><tr>';
+        foreach ( $columns as $colLabel ) {
+            echo '<th>' . esc_html( $colLabel ) . '</th>';
+        }
+        echo '<th>Aksi</th></tr></thead><tbody>';
+
+        $rows = $wpdb->get_results( "SELECT * FROM {$tabel} ORDER BY id DESC" );
+        $rows = is_array( $rows ) ? $rows : [];
+        $colspan = count( $columns ) + 1;
+
         if ( empty( $rows ) ) {
-            $colspan = count( $fields ) + 1;
-            echo "<tr><td colspan='{$colspan}' class='swda-empty'>Belum ada data.</td></tr>";
+            echo '<tr><td colspan="' . esc_attr( (string) $colspan ) . '" class="swda-empty">Belum ada data.</td></tr>';
         }
+
         foreach ( $rows as $row ) {
-            echo "<tr>";
-            foreach ( $fields as $f ) {
-                $key = strtolower( str_replace( ' ', '_', $f ) );
-                $val = isset( $row->$key ) ? $row->$key : '';
-                echo "<td>" . esc_html( (string) $val ) . "</td>";
+            echo '<tr>';
+            foreach ( $columns as $colKey => $colLabel ) {
+                $val = isset( $row->$colKey ) ? (string) $row->$colKey : '';
+                echo '<td>';
+                if ( $colKey === 'file' && $val !== '' ) {
+                    echo '<div class="swda-file-cell"><img class="swda-thumb-mini" src="' . esc_url( $val ) . '" alt="" loading="lazy" /><span class="swda-file-url">' . esc_html( $val ) . '</span></div>';
+                } else {
+                    echo esc_html( $val !== '' ? $val : '—' );
+                }
+                echo '</td>';
             }
-            $id = intval( $row->$id_field );
-            echo "<td>";
-            echo "<form method='post' style='display:inline;' onsubmit=\"return confirm('Yakin menghapus data ini?')\">";
+            $id = isset( $row->id ) ? (int) $row->id : 0;
+            echo '<td><form method="post" class="swda-inline-form swda-delete-form" style="display:inline;">';
             wp_nonce_field( 'swda_hapus_' . $id );
-            echo "<input type='hidden' name='swda_action' value='hapus'>";
-            echo "<input type='hidden' name='swda_id' value='" . esc_attr( $id ) . "'>";
-            echo "<button class='swda-btn-danger'>Hapus</button>";
-            echo "</form></td>";
-            echo "</tr>";
+            echo '<input type="hidden" name="swda_action" value="hapus" />';
+            echo '<input type="hidden" name="swda_table" value="' . esc_attr( (string) $table_key ) . '" />';
+            echo '<input type="hidden" name="swda_id" value="' . esc_attr( (string) $id ) . '" />';
+            echo '<button type="submit" class="swda-btn-danger">Hapus</button>';
+            echo '</form></td></tr>';
         }
-        echo "</tbody></table></div></div>";
+
+        echo '</tbody></table></div></div>';
     }
 }
